@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clima Regional</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛅</text></svg>">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca">
+    <span class="logo">⛅</span>
+    <div>
+      <h1 id="cidade-nome">Carregando…</h1>
+      <p id="cidade-sub" class="sub">média de várias referências · raio de 150 km</p>
+    </div>
+  </div>
+  <div class="busca">
+    <input id="busca" type="search" placeholder="Buscar cidade…" autocomplete="off" aria-label="Buscar cidade">
+    <button id="gps" title="Usar minha localização" aria-label="Usar minha localização">📍</button>
+    <ul id="sugestoes" class="sugestoes" hidden></ul>
+  </div>
+</header>
+
+<div id="faixa-alerta" class="faixa-alerta" hidden></div>
+
+<nav class="abas" role="tablist">
+  <button role="tab" data-aba="agora" class="ativa">Agora</button>
+  <button role="tab" data-aba="dias">Previsão 15 dias</button>
+  <button role="tab" data-aba="mapa">Satélite e radar</button>
+  <button role="tab" data-aba="alertas">Alertas <span id="badge-alertas" class="badge" hidden></span></button>
+  <button role="tab" data-aba="imprensa">Imprensa</button>
+  <button role="tab" data-aba="regiao">Notícias da região</button>
+</nav>
+
+<main>
+  <!-- AGORA -->
+  <section id="aba-agora" class="aba ativa">
+    <div class="grade-agora">
+      <article class="cartao atual" id="atual"><div class="carregando">Consultando as fontes…</div></article>
+      <article class="cartao">
+        <h2>Próximas 48 horas <small>média dos modelos · faixa = menor/maior valor</small></h2>
+        <div class="grafico"><canvas id="g-horas"></canvas></div>
+      </article>
+    </div>
+    <article class="cartao">
+      <h2>Condição atual por fonte</h2>
+      <div id="atual-fontes" class="tabela-rolagem"></div>
+    </article>
+    <article class="cartao">
+      <h2>Referências usadas na média</h2>
+      <p class="nota">Cada modelo numérico conta como uma referência independente. A média de temperatura e chuva é
+        simples; o tempo previsto é o de <b>severidade mediana</b> entre as fontes; a chance de chuva combina a
+        probabilidade informada pelas fontes com a fração delas que prevê chuva. A <b>confiança</b> vem da
+        dispersão (desvio-padrão) da máxima entre as fontes.</p>
+      <div id="lista-fontes" class="lista-fontes"></div>
+    </article>
+  </section>
+
+  <!-- 15 DIAS -->
+  <section id="aba-dias" class="aba">
+    <article class="cartao">
+      <h2>Temperatura e chuva <small>média · faixa = dispersão entre fontes</small></h2>
+      <div class="grafico alto"><canvas id="g-dias"></canvas></div>
+    </article>
+    <div id="dias" class="dias"></div>
+    <article class="cartao" id="detalhe-dia" hidden></article>
+  </section>
+
+  <!-- SATÉLITE E RADAR -->
+  <section id="aba-mapa" class="aba">
+    <article class="cartao mapa-cartao">
+      <div class="barra-mapa">
+        <div class="seg" id="mapa-modo">
+          <button data-m="anim" class="ativa">Mapa animado</button>
+          <button data-m="windy">Windy · 10 dias</button>
+        </div>
+        <div class="anim" id="mapa-anim">
+          <button id="mapa-play" aria-label="Animar">▶</button>
+          <input type="range" id="mapa-quadro" min="0" max="0" value="0" aria-label="Quadro">
+          <span id="mapa-hora" class="hora">—</span>
+        </div>
+      </div>
+      <div class="camadas-mapa" id="mapa-camadas">
+        <label class="chk"><input type="checkbox" id="chk-nuvens" checked> ☁️ Nuvens</label>
+        <div class="seg mini" id="sat-camadas">
+          <button data-c="GOES-East_ABI_GeoColor" class="ativa">Cor real</button>
+          <button data-c="GOES-East_ABI_Band13_Clean_Infrared">Infravermelho</button>
+          <button data-c="GOES-East_ABI_Air_Mass">Massa de ar</button>
+        </div>
+        <label class="chk"><input type="checkbox" id="chk-chuva" checked> 🌧️ Chuva</label>
+      </div>
+      <div class="atalhos" id="mapa-atalhos">
+        <span id="mapa-tipo" class="tipo-quadro radar">—</span>
+        <button data-h="-99">Início</button><button data-h="0">Agora</button><button data-h="3">+3 h</button>
+        <button data-h="6">+6 h</button><button data-h="12">+12 h</button><button data-h="24">+24 h</button><button data-h="48">+48 h</button>
+      </div>
+      <div id="mapa-anim-mapa" class="mapa"></div>
+      <iframe id="windy" class="mapa" hidden title="Windy" loading="lazy"></iframe>
+      <div class="legenda-radar"><span>chuva fraca</span><i></i><span>forte / granizo</span><span class="mmh">previsão: 0,6 · 1 · 5 · 10 · 20 · 50 mm/h</span></div>
+      <p class="nota" id="mapa-nota"><b>Observado (até agora):</b> nuvens do satélite GOES (NOAA, via NASA GIBS), que chega com
+        1–2 h de atraso, e chuva do mosaico de radares (RainViewer, até ~10 min atrás). Quando o satélite ainda não tem
+        imagem do horário, fica a última disponível (o horário dela aparece na etiqueta).
+        <b>Previsão (+1 a +48 h):</b> nebulosidade e chuva hora a hora, média dos modelos ECMWF, GFS e ICON numa grade de
+        ~55 km (cerca de 1.400 × 900 km) ao redor da cidade. É estimativa de modelo: mostra onde e quando deve haver nuvens e chuva, sem o detalhe de
+        uma tempestade isolada. Infravermelho mostra nuvens também à noite; a cor real fica escura à noite.
+        Mais: <a href="http://satelite.cptec.inpe.br/" target="_blank" rel="noopener">CPTEC/INPE satélite</a> ·
+        <a href="https://redemet.decea.mil.br/?i=produtos&p=radares-meteorologicos" target="_blank" rel="noopener">REDEMET radares</a> ·
+        <a id="lnk-zoomearth" href="#" target="_blank" rel="noopener">Zoom Earth</a> ·
+        <a id="lnk-windy" href="#" target="_blank" rel="noopener">Windy</a></p>
+    </article>
+  </section>
+
+  <!-- ALERTAS -->
+  <section id="aba-alertas" class="aba">
+    <div class="grade-alertas">
+      <article class="cartao mapa-cartao"><h2>Avisos meteorológicos do INMET no raio</h2><div id="mapa-alertas" class="mapa baixo"></div></article>
+      <article class="cartao contato">
+        <h2>Em caso de emergência</h2>
+        <ul class="fones">
+          <li><b>199</b> Defesa Civil</li><li><b>193</b> Bombeiros</li><li><b>190</b> Polícia Militar</li><li><b>192</b> SAMU</li>
+        </ul>
+        <p><b>Receba alertas da Defesa Civil no celular:</b> envie um SMS com o seu <b>CEP</b> para <b>40199</b>
+          (gratuito). Os alertas de risco extremo também chegam por <i>cell broadcast</i> (Defesa Civil Alerta), sem cadastro.</p>
+        <p id="site-dc"></p>
+      </article>
+    </div>
+    <article class="cartao"><h2>INMET <small>avisos vigentes e futuros</small></h2><div id="lista-inmet"></div></article>
+    <article class="cartao">
+      <h2>Defesa Civil <small>alertas oficiais e cobertura na imprensa, últimos 30 dias</small></h2>
+      <div class="filtros" id="filtro-dc">
+        <button data-f="raio" class="ativa">No raio de 150 km</button><button data-f="todos">Todos do estado</button>
+      </div>
+      <div id="lista-dc" class="lista-noticias"></div>
+    </article>
+    <p class="nota" id="fontes-alertas"></p>
+  </section>
+
+  <!-- IMPRENSA -->
+  <section id="aba-imprensa" class="aba">
+    <article class="cartao">
+      <h2>Portais de meteorologia</h2>
+      <div id="portais" class="portais"></div>
+    </article>
+    <article class="cartao">
+      <h2>Na imprensa <small>meteorologia e clima, últimos 14 dias</small></h2>
+      <div class="filtros" id="filtro-imprensa"></div>
+      <div id="lista-imprensa" class="lista-noticias"></div>
+    </article>
+    <p class="nota" id="fontes-imprensa"></p>
+  </section>
+
+  <!-- REGIÃO -->
+  <section id="aba-regiao" class="aba">
+    <article class="cartao">
+      <h2>Clima e desastres num raio de 150 km <small id="regiao-sub"></small></h2>
+      <div class="filtros" id="filtro-tags"></div>
+      <div class="filtro-dist">
+        <label for="dist">Até <b id="dist-v">150</b> km</label>
+        <input type="range" id="dist" min="10" max="150" step="10" value="150">
+      </div>
+      <div id="cidades-citadas" class="chips"></div>
+      <div id="lista-regiao" class="lista-noticias"></div>
+    </article>
+    <p class="nota" id="fontes-regiao"></p>
+  </section>
+</main>
+
+<footer>Dados: Open-Meteo (ECMWF, NOAA, DWD, ECCC, JMA, Météo-France, UKMO, CMA, BoM), MET Norway, wttr.in, 7Timer!,
+  INMET, Defesa Civil, NASA GIBS, RainViewer, Google Notícias e veículos citados. Previsões são estimativas — siga sempre
+  as orientações da Defesa Civil.</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
