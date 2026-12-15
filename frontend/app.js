@@ -1,4 +1,4 @@
-/* Clima Regional — frontend */
+/* HubClima — frontend */
 const PADRAO = { lat: -29.7175, lon: -52.4258, nome: "Santa Cruz do Sul" };
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -132,7 +132,7 @@ async function carregarTudo() {
   fetch(`/api/local?lat=${lat}&lon=${lon}`).then((r) => r.json()).then((l) => {
     if (!estado.loc.nome) { estado.loc.nome = l.nome; salvarLocal(estado.loc); }
     $("#cidade-nome").textContent = estado.loc.nome + (l.uf ? ` – ${l.uf}` : "");
-    document.title = `${estado.loc.nome} · Clima Regional`;
+    document.title = `${estado.loc.nome} · HubClima`;
     $("#cidade-sub").textContent = l.brasil
       ? `média de várias referências · ${l.n_cidades} municípios num raio de ${l.raio_km} km`
       : "média de várias referências · fora do Brasil: alertas e notícias regionais limitados";

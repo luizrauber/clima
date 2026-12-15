@@ -1,4 +1,4 @@
-"""Clima SCS — API FastAPI + frontend estático."""
+"""HubClima — API FastAPI + frontend estático."""
 import re
 from pathlib import Path
 
@@ -11,7 +11,7 @@ from .common import cached, get_json, get_text
 
 FRONT = Path(__file__).resolve().parent.parent.parent / "frontend"
 
-app = FastAPI(title="Clima SCS")
+app = FastAPI(title="HubClima")
 
 
 @app.on_event("startup")

@@ -7,7 +7,7 @@ from functools import wraps
 
 import httpx
 
-UA = "clima-scs/1.0 (agregador meteorologico local; contato lrauber)"
+UA = "hubclima/1.0 (agregador meteorologico; contato lrauber)"
 UA_NAVEGADOR = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
 
 _client: httpx.AsyncClient | None = None

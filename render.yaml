@@ -1,8 +1,9 @@
 # Blueprint do Render: New + > Blueprint > escolher este repositório
 services:
   - type: web
-    name: clima-scs
+    name: hubclima
     runtime: python
+    region: virginia
     plan: free
     buildCommand: pip install -r backend/requirements.txt
     startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips '*'

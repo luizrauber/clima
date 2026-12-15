@@ -1,4 +1,4 @@
-# Clima Regional (clima-scs)
+# HubClima
 
 > Busca e centraliza informações de alguns sites sobre o clima do município selecionado.
 > Projeto inicialmente feito com Claude Desktop e refatorado com Antigravity App.
@@ -58,7 +58,7 @@ O repositório já tem `render.yaml` (plano gratuito) e `.python-version`.
 
 1. Envie o repositório para o GitHub.
 2. No Render: **New + → Blueprint**, conecte o GitHub e escolha o repositório. Ele lê
-   o `render.yaml` e publica em `https://clima-scs.onrender.com` (ou nome parecido, se
+   o `render.yaml` e publica em `https://hubclima.onrender.com` (ou nome parecido, se
    já estiver em uso). Cada `git push` publica de novo automaticamente.
 
 No plano gratuito o serviço dorme após 15 min sem acesso (a 1ª visita depois leva
