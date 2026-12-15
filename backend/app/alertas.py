@@ -7,6 +7,7 @@
   reforço) busca-se "Defesa Civil" no Google Notícias com as cidades do raio.
 """
 import ast
+import asyncio
 import json
 import math
 from datetime import datetime, timedelta, timezone
@@ -63,9 +64,9 @@ def _lista(s):
         return [s] if s else []
 
 
-@cached(600)
+@cached(600, maxsize=2)
 async def _inmet_ativos():
-    return await get_json("https://apiprevmet3.inmet.gov.br/avisos/ativos", headers={"User-Agent": UA_NAVEGADOR})
+    return await get_json("https://apiprevmet3.inmet.gov.br/avisos/ativos", headers={"User-Agent": UA_NAVEGADOR}, timeout=12.0)
 
 
 async def inmet(lat, lon, ibge, cidades):
@@ -101,30 +102,34 @@ async def inmet(lat, lon, ibge, cidades):
 
 async def defesa_civil(lat, lon):
     info, cidades, loc = await contexto(lat, lon)
-    itens, status = [], []
+    tarefas = []
     if info["uf"] in FEEDS_DC:
         nome, url, _ = FEEDS_DC[info["uf"]]
-        try:
-            for i in await feed(url, nome):
-                cs = loc.achar(f'{i["titulo"]} {i["resumo"]}')
-                itens.append({**i, "cidades": cs[:6], "no_raio": bool(cs), "oficial": True,
-                              "tags": tags(norm(i["titulo"] + " " + i["resumo"]))})
-            status.append({"fonte": nome, "ok": True})
-        except Exception as e:
-            status.append({"fonte": nome, "ok": False, "erro": type(e).__name__})
+        tarefas.append(("rss", nome, feed(url, nome)))
     maiores = sorted(cidades, key=lambda c: -c["pop"])[:12]
     for i in range(0, len(maiores), 6):
         bloco = " OR ".join(f'"{c["nome"]}"' for c in maiores[i:i + 6])
         q = f'"Defesa Civil" (alerta OR aviso OR emergência OR evacuação OR desabrigados) ({bloco})'
-        try:
-            for it in await google_news(q, 20):
+        tarefas.append(("gn", "Google Notícias (Defesa Civil)", google_news(q, 20)))
+
+    respostas = await asyncio.gather(*(t[2] for t in tarefas), return_exceptions=True)
+    itens, status = [], []
+    for (tipo, nome, _), r in zip(tarefas, respostas):
+        if isinstance(r, Exception):
+            status.append({"fonte": nome, "ok": False, "erro": type(r).__name__})
+            continue
+        status.append({"fonte": nome, "ok": True})
+        if tipo == "rss":
+            for i in r:
+                cs = loc.achar(f'{i["titulo"]} {i["resumo"]}')
+                itens.append({**i, "cidades": cs[:6], "no_raio": bool(cs), "oficial": True,
+                              "tags": tags(norm(i["titulo"] + " " + i["resumo"]))})
+        else:
+            for it in r:
                 cs = loc.achar(it["titulo"])
                 if cs and tags(norm(it["titulo"])):
                     itens.append({**it, "cidades": cs[:6], "no_raio": True, "oficial": False,
                                   "tags": tags(norm(it["titulo"]))})
-            status.append({"fonte": "Google Notícias (Defesa Civil)", "ok": True})
-        except Exception as e:
-            status.append({"fonte": "Google Notícias (Defesa Civil)", "ok": False, "erro": type(e).__name__})
     limite = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
     vistos, out = set(), []
     for i in sorted(itens, key=lambda x: x["data"] or "", reverse=True):
@@ -140,17 +145,25 @@ async def defesa_civil(lat, lon):
 async def alertas(lat: float, lon: float):
     info = await geo.descrever(lat, lon)
     cidades = await geo.no_raio(lat, lon)
+    inmet_res, dc_res = await asyncio.gather(
+        inmet(lat, lon, info["ibge"], cidades),
+        defesa_civil(lat, lon),
+        return_exceptions=True,
+    )
     status = []
-    try:
-        avisos = await inmet(lat, lon, info["ibge"], cidades)
-        status.append({"fonte": "INMET – avisos meteorológicos", "ok": True, "itens": len(avisos)})
-    except Exception as e:
+    if isinstance(inmet_res, Exception):
         avisos = []
-        status.append({"fonte": "INMET – avisos meteorológicos", "ok": False, "erro": type(e).__name__})
-    dc, st = await defesa_civil(lat, lon)
+        status.append({"fonte": "INMET – avisos meteorológicos", "ok": False, "erro": type(inmet_res).__name__})
+    else:
+        avisos = inmet_res
+        status.append({"fonte": "INMET – avisos meteorológicos", "ok": True, "itens": len(avisos)})
+    if isinstance(dc_res, Exception):
+        dc, st = [], [{"fonte": "Defesa Civil", "ok": False, "erro": type(dc_res).__name__}]
+    else:
+        dc, st = dc_res
     status += st
     return {
         "cidade": info, "raio_km": geo.RAIO_KM, "inmet": avisos, "defesa_civil": dc, "fontes": status,
         "site_defesa_civil": SITES_DC.get(info["uf"]),
-        "gerado": datetime.now().isoformat(timespec="seconds"),
+        "gerado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }

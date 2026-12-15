@@ -125,11 +125,13 @@ function trocarLocal(loc) {
 
 /* ---------- carga principal ---------- */
 async function carregarTudo() {
-  const { lat, lon } = estado.loc;
-  $("#cidade-nome").textContent = estado.loc.nome || "Localizando…";
+  const loc = estado.loc;
+  const { lat, lon } = loc;
+  $("#cidade-nome").textContent = loc.nome || "Localizando…";
   $("#atual").innerHTML = `<div class="carregando">Consultando as fontes…</div>`;
   $("#dias").innerHTML = "";
   fetch(`/api/local?lat=${lat}&lon=${lon}`).then((r) => r.json()).then((l) => {
+    if (estado.loc !== loc) return;
     if (!estado.loc.nome) { estado.loc.nome = l.nome; salvarLocal(estado.loc); }
     $("#cidade-nome").textContent = estado.loc.nome + (l.uf ? ` – ${l.uf}` : "");
     document.title = `${estado.loc.nome} · HubClima`;
@@ -137,17 +139,21 @@ async function carregarTudo() {
       ? `média de várias referências · ${l.n_cidades} municípios num raio de ${l.raio_km} km`
       : "média de várias referências · fora do Brasil: alertas e notícias regionais limitados";
   }).catch(() => {});
-  try {
-    estado.prev = await api("previsao");
+  const pPrev = api("previsao").then((p) => {
+    if (estado.loc !== loc) return;
+    estado.prev = p;
     renderAgora(); renderDias();
-  } catch (e) {
+  }).catch((e) => {
+    if (estado.loc !== loc) return;
     $("#atual").innerHTML = `<div class="erro">Falha ao carregar a previsão: ${esc(e.message)}</div>`;
-  }
-  try {
-    estado.alertas = await api("alertas");
+  });
+  const pAlertas = api("alertas").then((a) => {
+    if (estado.loc !== loc) return;
+    estado.alertas = a;
     renderFaixaAlerta();
     if (estado.carregado.alertas) renderAlertas();
-  } catch (e) { console.warn(e); }
+  }).catch((e) => console.warn(e));
+  await Promise.all([pPrev, pAlertas]);
 }
 
 /* ---------- aba Agora ---------- */

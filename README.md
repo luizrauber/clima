@@ -18,7 +18,7 @@ Leaflet e Chart.js via CDN). Nenhuma chave de API é necessária.
 |---|---|---|
 | Agora | condição atual média + 48 h (média e faixa entre modelos) + tabela por fonte | Open-Meteo, MET Norway, wttr.in |
 | Previsão 15 dias | 16 dias de máx./mín./chuva/chance com confiança; clique num dia para ver cada fonte | 9 modelos globais via Open-Meteo, MET Norway, wttr.in, 7Timer!, INMET |
-| Satélite e radar | um só mapa animado: observado (nuvens do satélite + chuva do radar, ~2–4 h para trás) → previsão hora a hora até +48 h (nebulosidade e chuva dos modelos); camadas Nuvens/Chuva ligáveis, satélite em cor real, infravermelho ou massa de ar; alternativa Windy (ECMWF, 10 dias) | GOES-East via NASA GIBS, RainViewer, Open-Meteo ECMWF+GFS+ICON numa grade 25×17 (~55 km, ~1.400 × 900 km), Windy |
+| Satélite e radar | um só mapa animado: observado (nuvens do satélite + chuva do radar, ~2–4 h para trás) → previsão hora a hora até +48 h (nebulosidade e chuva dos modelos); camadas Nuvens/Chuva ligáveis, satélite em cor real, infravermelho ou massa de ar; alternativa Windy (ECMWF, 10 dias) | GOES-East via NASA GIBS, RainViewer, Open-Meteo ECMWF+GFS+ICON numa grade 19×13 (~75 km, ~1.400 × 900 km), Windy |
 | Alertas | avisos do INMET cujo polígono passa a ≤150 km (mapa + riscos/instruções), Defesa Civil | INMET `/avisos/ativos`, RSS Defesa Civil RS, Google Notícias |
 | Imprensa | portais de meteorologia + matérias de clima dos últimos 14 dias | MetSul, g1, O Sul, Gazeta do Sul, CNN, Agência Brasil, Metrópoles, Climatempo (via Google Notícias) |
 | Notícias da região | matérias de clima/desastre que citam alguma das cidades do raio, com filtros por tipo, distância e cidade | Google Notícias (buscas com as 30 maiores cidades do raio) + feeds acima |
@@ -50,7 +50,7 @@ Fora do Brasil a previsão funciona normalmente; alertas e notícias regionais f
 
 ## Cache
 
-Em memória: previsão 15 min, grade de chuva/nuvens prevista 2 h (a grade, de 425 pontos, custa ~1.300 chamadas da cota gratuita do Open-Meteo, 10 mil/dia), alertas 10 min, notícias 20–30 min, satélite 10 min, radar 5 min.
+Em memória (com limite LRU): previsão 15 min, grade de chuva/nuvens prevista 2 h (a grade, de 247 pontos, custa ~740 chamadas da cota gratuita do Open-Meteo, 10 mil/dia), alertas 10 min, notícias 20–30 min, satélite 10 min, radar 5 min.
 
 ## Publicar no Render
 
@@ -62,6 +62,6 @@ O repositório já tem `render.yaml` (plano gratuito) e `.python-version`.
    já estiver em uso). Cada `git push` publica de novo automaticamente.
 
 No plano gratuito o serviço dorme após 15 min sem acesso (a 1ª visita depois leva
-~30–50 s) e o disco é efêmero — as bases de municípios/população em `backend/data/`
-são baixadas de novo a cada reinício, o que é automático. Se alguma fonte bloquear o
+~30–50 s). As bases de municípios/população já vão incluídas em `backend/data/`
+para acelerar a inicialização (com download automático de fallback caso faltem). Se alguma fonte bloquear o
 IP do Render, ela aparece com ✗ na lista de fontes da aba e as demais seguem funcionando.

@@ -153,7 +153,7 @@ async def f_openmeteo(lat, lon):
         "hourly": "temperature_2m,precipitation,precipitation_probability",
         "forecast_hours": 48,
     }
-    d = await get_json("https://api.open-meteo.com/v1/forecast", params=params)
+    d = await get_json("https://api.open-meteo.com/v1/forecast", params=params, timeout=15.0)
     dl, hr = d["daily"], d["hourly"]
     fontes, horas = [], {}
     for mid, (nome, org) in MODELOS.items():
@@ -179,7 +179,7 @@ async def f_openmeteo_atual(lat, lon):
         "latitude": lat, "longitude": lon, "timezone": "auto",
         "current": "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,"
                    "cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day",
-        "daily": "sunrise,sunset,uv_index_max", "forecast_days": 1})
+        "daily": "sunrise,sunset,uv_index_max", "forecast_days": 1}, timeout=10.0)
     c = d["current"]
     return {"temp": c["temperature_2m"], "sensacao": c["apparent_temperature"], "umidade": c["relative_humidity_2m"],
             "vento": c["wind_speed_10m"], "rajada": c["wind_gusts_10m"], "dir_vento": c["wind_direction_10m"],
@@ -189,9 +189,12 @@ async def f_openmeteo_atual(lat, lon):
             "uv": d["daily"]["uv_index_max"][0]}
 
 
-async def f_metno(lat, lon, offset):
-    d = await get_json("https://api.met.no/weatherapi/locationforecast/2.0/complete",
-                       params={"lat": round(lat, 4), "lon": round(lon, 4)})
+async def _fetch_metno(lat, lon):
+    return await get_json("https://api.met.no/weatherapi/locationforecast/2.0/complete",
+                          params={"lat": round(lat, 4), "lon": round(lon, 4)}, timeout=10.0)
+
+
+def _parse_metno(d, offset):
     ts = d["properties"]["timeseries"]
     tz = timezone(timedelta(seconds=offset))
     acc, horas = {}, {}
@@ -243,7 +246,7 @@ async def f_metno(lat, lon, offset):
 
 async def f_wttr(lat, lon):
     d = await get_json(f"https://wttr.in/{lat:.4f},{lon:.4f}", params={"format": "j1", "lang": "pt"},
-                       headers={"User-Agent": "curl/8"})
+                       headers={"User-Agent": "curl/8"}, timeout=8.0)
     dias = {}
     for w in d["weather"]:
         h = w.get("hourly", [])
@@ -263,7 +266,7 @@ async def f_wttr(lat, lon):
 
 async def f_7timer(lat, lon):
     d = await get_json("https://www.7timer.info/bin/civillight.php",
-                       params={"lon": round(lon, 3), "lat": round(lat, 3), "output": "json"})
+                       params={"lon": round(lon, 3), "lat": round(lat, 3), "output": "json"}, timeout=8.0)
     dias = {}
     for e in d["dataseries"]:
         s = str(e["date"])
@@ -275,7 +278,7 @@ async def f_7timer(lat, lon):
 
 
 async def f_inmet(ibge):
-    d = await get_json(f"https://apiprevmet3.inmet.gov.br/previsao/{ibge}", headers={"User-Agent": UA_NAVEGADOR})
+    d = await get_json(f"https://apiprevmet3.inmet.gov.br/previsao/{ibge}", headers={"User-Agent": UA_NAVEGADOR}, timeout=10.0)
     dados = d.get(str(ibge)) or {}
     dias = {}
     for data_br, v in dados.items():
@@ -301,9 +304,9 @@ def _estat(vals):
     return {"media": r1(media(v)), "min": r1(min(v)), "max": r1(max(v)), "desvio": r1(desvio(v)), "n": len(v)}
 
 
-def agregar_dias(fontes):
+def agregar_dias(fontes, offset: int = -10800):
     datas = sorted({d for f in fontes for d in f["dias"]})
-    hoje = datetime.now().strftime("%Y-%m-%d")
+    hoje = datetime.now(timezone(timedelta(seconds=offset))).strftime("%Y-%m-%d")
     out = []
     for k in datas:
         if k < hoje:
@@ -360,15 +363,21 @@ async def previsao(lat: float, lon: float, ibge: str | None):
             erros[nome] = f"{type(e).__name__}: {e}"[:200]
             return None
 
-    om, om_atual, w, t7, inm = await asyncio.gather(
+    om, om_atual, met_raw, w, t7, inm = await asyncio.gather(
         seguro("open-meteo", f_openmeteo(lat, lon)),
         seguro("open-meteo-atual", f_openmeteo_atual(lat, lon)),
+        seguro("metno", _fetch_metno(lat, lon)),
         seguro("wttr", f_wttr(lat, lon)),
         seguro("7timer", f_7timer(lat, lon)),
         seguro("inmet", f_inmet(ibge)) if ibge else asyncio.sleep(0, None),
     )
     offset = om[2] if om else -10800
-    met = await seguro("metno", f_metno(lat, lon, offset))
+    met = None
+    if met_raw:
+        try:
+            met = _parse_metno(met_raw, offset)
+        except Exception as e:
+            erros["metno"] = f"{type(e).__name__}: {e}"[:200]
 
     fontes, series, atuais = [], {}, {}
     if om:
@@ -397,10 +406,10 @@ async def previsao(lat: float, lon: float, ibge: str | None):
         f["alcance"] = len(f["dias"])
     return {
         "atual": atual,
-        "dias": agregar_dias(fontes),
+        "dias": agregar_dias(fontes, offset),
         "horas": agregar_horas(series),
         "fontes": [{k: v for k, v in f.items() if k != "dias"} for f in fontes],
         "erros": erros,
         "timezone": om[3] if om else None,
-        "gerado": datetime.now().isoformat(timespec="seconds"),
+        "gerado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }

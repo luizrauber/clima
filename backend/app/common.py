@@ -3,6 +3,7 @@ import asyncio
 import math
 import time
 import unicodedata
+from collections import OrderedDict
 from functools import wraps
 
 import httpx
@@ -17,11 +18,19 @@ def client() -> httpx.AsyncClient:
     global _client
     if _client is None:
         _client = httpx.AsyncClient(
-            timeout=httpx.Timeout(25.0, connect=10.0),
+            timeout=httpx.Timeout(20.0, connect=8.0),
+            limits=httpx.Limits(max_connections=40, max_keepalive_connections=15),
             follow_redirects=True,
             headers={"User-Agent": UA, "Accept-Language": "pt-BR,pt;q=0.9"},
         )
     return _client
+
+
+async def close_client():
+    global _client
+    if _client is not None:
+        await _client.aclose()
+        _client = None
 
 
 async def get_json(url, **kw):
@@ -36,25 +45,33 @@ async def get_text(url, **kw):
     return r.text
 
 
-def cached(ttl: int):
-    """Cache assíncrono por argumentos, com TTL em segundos. Requisições
-    simultâneas com a mesma chave compartilham a mesma tarefa."""
+def cached(ttl: int, maxsize: int = 128):
+    """Cache assíncrono por argumentos, com TTL em segundos e limite LRU.
+    Requisições simultâneas com a mesma chave compartilham a mesma tarefa."""
     def deco(fn):
-        store: dict = {}
+        store: OrderedDict = OrderedDict()
 
         @wraps(fn)
         async def wrapper(*args, **kwargs):
             key = (args, tuple(sorted(kwargs.items())))
-            hit = store.get(key)
             now = time.time()
+            hit = store.get(key)
             if hit and now - hit[0] < ttl:
+                store.move_to_end(key)
                 return await hit[1]
-            task = asyncio.ensure_future(fn(*args, **kwargs))
-            store[key] = (now, task)
+            expiradas = [k for k, (ts, _) in store.items() if now - ts >= ttl]
+            for k in expiradas:
+                store.pop(k, None)
+            while len(store) >= maxsize:
+                store.popitem(last=False)
+            task = asyncio.create_task(fn(*args, **kwargs))
+            entry = (now, task)
+            store[key] = entry
             try:
                 return await task
             except Exception:
-                store.pop(key, None)
+                if store.get(key) is entry:
+                    store.pop(key, None)
                 raise
         wrapper.cache = store
         return wrapper

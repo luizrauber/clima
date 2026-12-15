@@ -2,7 +2,7 @@
 
 O mosaico de radar (RainViewer) só mostra o passado — o nowcast deles foi
 descontinuado. Para o "futuro" do radar, consulta-se o Open-Meteo numa grade
-retangular 25×17 (passo ~55 km, ~700 km para leste/oeste e ~450 km para norte/sul —
+retangular 19×13 (passo ~75 km, ~700 km para leste/oeste e ~450 km para norte/sul —
 mais larga que alta, como o mapa numa tela de computador) e tira-se a média horária
 de ECMWF, GFS e ICON. O frontend interpola a grade e pinta com a mesma escala
 de cores do radar. A nebulosidade (cloud_cover) prevista faz o papel do
@@ -14,13 +14,13 @@ import time
 
 from .common import cached, get_json
 
-NX, NY = 25, 17           # pontos oeste→leste, sul→norte
+NX, NY = 19, 13           # pontos oeste→leste, sul→norte (247 pts = 2 lotes)
 MEIO_X_KM, MEIO_Y_KM = 700, 450
 HORAS = 48
 MODELOS = ["ecmwf_ifs025", "gfs_seamless", "icon_seamless"]
 
 
-@cached(7200)  # os modelos rodam a cada 6 h; 2 h de cache poupa a cota gratuita do Open-Meteo
+@cached(7200, maxsize=24)  # os modelos rodam a cada 6 h; 2 h de cache poupa a cota gratuita do Open-Meteo
 async def chuva_prevista(lat: float, lon: float):
     dlat = MEIO_Y_KM / 110.57
     dlon = MEIO_X_KM / (111.32 * math.cos(math.radians(lat)))

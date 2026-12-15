@@ -1,23 +1,33 @@
 """HubClima — API FastAPI + frontend estático."""
 import re
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Query
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import alertas, chuva, geo, noticias, previsao
-from .common import cached, get_json, get_text
+from .common import cached, close_client, get_json, get_text
 
 FRONT = Path(__file__).resolve().parent.parent.parent / "frontend"
 
-app = FastAPI(title="HubClima")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    try:
+        await geo.municipios()
+    except Exception:
+        pass
+    try:
+        yield
+    finally:
+        await close_client()
 
 
-@app.on_event("startup")
-async def aquecer():
-    import asyncio
-    asyncio.get_event_loop().create_task(satelite())
+app = FastAPI(title="HubClima", lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 
 @app.middleware("http")
@@ -73,15 +83,19 @@ GIBS_CAMADAS = ["GOES-East_ABI_GeoColor", "GOES-East_ABI_Band13_Clean_Infrared",
 
 
 @app.get("/api/satelite")
-@cached(600)
+@cached(600, maxsize=2)
 async def satelite():
     """Último horário disponível de cada camada GOES-East no NASA GIBS."""
     xml = await get_text("https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/wmts.cgi",
-                         params={"SERVICE": "WMTS", "REQUEST": "GetCapabilities"}, timeout=60)
+                         params={"SERVICE": "WMTS", "REQUEST": "GetCapabilities"}, timeout=45)
     out = {}
     for c in GIBS_CAMADAS:
         i = xml.find(f"<ows:Identifier>{c}<")
-        bloco = xml[i:xml.find("</Layer>", i)]
+        if i == -1:
+            out[c] = {"ultimo": None, "nivel": 6}
+            continue
+        fim = xml.find("</Layer>", i)
+        bloco = xml[i:fim] if fim != -1 else xml[i:]
         padrao = re.search(r"<Default>([^<]+)", bloco)
         nivel = re.search(r"GoogleMapsCompatible_Level(\d+)", bloco)
         out[c] = {"ultimo": padrao.group(1) if padrao else None, "nivel": int(nivel.group(1)) if nivel else 6}
@@ -90,8 +104,8 @@ async def satelite():
 
 @app.get("/api/chuva-prevista")
 async def api_chuva_prevista(lat: float = Lat, lon: float = Lon):
-    # arredonda mais (~10 km): a grade tem passo de 50 km, cidades vizinhas compartilham o cache
-    return await chuva.chuva_prevista(round(lat, 1), round(lon, 1))
+    # arredonda em 0,25° (~25 km): a grade tem passo de ~75 km, cidades vizinhas compartilham o cache
+    return await chuva.chuva_prevista(round(lat * 4) / 4, round(lon * 4) / 4)
 
 
 @app.get("/api/saude")
