@@ -1,5 +1,5 @@
 /* HubClima — frontend */
-const PADRAO = { lat: -29.7175, lon: -52.4258, nome: "Santa Cruz do Sul" };
+const STORAGE_KEY = "hubclima-loc";
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -9,20 +9,34 @@ const SEM = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 const estado = { loc: null, prev: null, alertas: null, carregado: {}, mapas: {} };
 
-function lerLocal() {
+function locValido(o) {
+  if (!o) return null;
+  const lat = Number(o.lat), lon = Number(o.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
+  return { lat, lon, nome: o.nome || "" };
+}
+
+function lerLocalUrl() {
   const p = new URLSearchParams(location.search);
-  if (p.get("lat") && p.get("lon")) return { lat: +p.get("lat"), lon: +p.get("lon"), nome: p.get("nome") || "" };
-  try { const s = JSON.parse(localStorage.getItem("clima-loc")); if (s && s.lat) return s; } catch {}
-  return PADRAO;
+  if (p.get("lat") === null || p.get("lon") === null) return null;
+  return locValido({ lat: p.get("lat"), lon: p.get("lon"), nome: p.get("nome") || "" });
+}
+
+function lerLocalSalvo() {
+  try { return locValido(JSON.parse(localStorage.getItem(STORAGE_KEY))); } catch { return null; }
 }
 
 function salvarLocal(loc) {
-  try { localStorage.setItem("clima-loc", JSON.stringify(loc)); } catch {}
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(loc));
+    localStorage.removeItem("clima-loc");
+  } catch {}
   const p = new URLSearchParams({ lat: loc.lat.toFixed(4), lon: loc.lon.toFixed(4), nome: loc.nome || "" });
-  history.replaceState(null, "", "?" + p + location.hash);
+  history.replaceState(null, "", "?" + p + (location.hash || "#agora"));
 }
 
 async function api(caminho) {
+  if (!estado.loc) throw new Error("Local não selecionado");
   const { lat, lon } = estado.loc;
   const r = await fetch(`/api/${caminho}?lat=${lat}&lon=${lon}`);
   if (!r.ok) throw new Error(`${caminho}: HTTP ${r.status}`);
@@ -74,14 +88,13 @@ function abrirAba(nome) {
 }
 
 function carregarAba(nome) {
-  if (estado.carregado[nome]) return;
+  if (!estado.loc || estado.carregado[nome]) return;
   estado.carregado[nome] = true;
   ({ mapa: iniciarMapa, alertas: renderAlertas, imprensa: carregarImprensa, regiao: carregarRegiao }[nome] || (() => {}))();
 }
 
-/* ---------- busca ---------- */
-function iniciarBusca() {
-  const inp = $("#busca"), ul = $("#sugestoes");
+/* ---------- busca e geolocalização ---------- */
+function vincularBusca(inp, ul) {
   let t, itens = [], sel = -1;
   const mostrar = () => {
     ul.innerHTML = itens.map((r, i) => `<li data-i="${i}" class="${i === sel ? "sel" : ""}">${esc(r.nome)}<small>${esc(r.regiao)}</small></li>`).join("");
@@ -105,17 +118,78 @@ function iniciarBusca() {
   });
   ul.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) escolher(itens[+li.dataset.i]); });
   document.addEventListener("click", (e) => { if (!e.target.closest(".busca")) ul.hidden = true; });
-  $("#gps").addEventListener("click", () => {
-    if (!navigator.geolocation) return alert("Geolocalização indisponível neste navegador.");
-    navigator.geolocation.getCurrentPosition(
-      (p) => trocarLocal({ lat: p.coords.latitude, lon: p.coords.longitude, nome: "" }),
-      () => alert("Não foi possível obter sua localização."), { timeout: 10000 });
-  });
+}
+
+function mostrarTelaLocal(titulo, msg, focarBusca = false) {
+  $("#nav-abas").hidden = true;
+  $$(".aba").forEach((s) => s.classList.remove("ativa"));
+  $("#faixa-alerta").hidden = true;
+  $("#cidade-nome").textContent = "HubClima";
+  $("#cidade-sub").textContent = "selecione seu município · média de várias referências";
+  $("#tela-local-titulo").textContent = titulo;
+  $("#tela-local-msg").textContent = msg;
+  const ultimo = lerLocalSalvo();
+  const btnUlt = $("#btn-ultimo-local");
+  if (ultimo && ultimo.nome) {
+    btnUlt.hidden = false;
+    btnUlt.textContent = `Último consultado: ${ultimo.nome}`;
+    btnUlt.onclick = () => trocarLocal(ultimo);
+  } else {
+    btnUlt.hidden = true;
+  }
+  $("#tela-local").hidden = false;
+  if (focarBusca) $("#busca-inicial").focus();
+}
+
+let geoSeq = 0;
+function tentarGeolocalizacao({ inicial = false } = {}) {
+  const seq = ++geoSeq;
+  if (!navigator.geolocation) {
+    if (inicial || !estado.loc) {
+      mostrarTelaLocal("Selecione seu município", "Seu navegador não oferece geolocalização automática. Busque e escolha seu município abaixo:", true);
+    } else {
+      alert("Geolocalização indisponível neste navegador.");
+    }
+    return;
+  }
+  if (inicial || !estado.loc) {
+    mostrarTelaLocal("Obtendo sua localização…", "Permita o acesso à localização no navegador ou digite seu município abaixo.");
+  }
+  navigator.geolocation.getCurrentPosition(
+    (p) => {
+      if (seq !== geoSeq) return;
+      trocarLocal({ lat: p.coords.latitude, lon: p.coords.longitude, nome: "" });
+    },
+    (err) => {
+      if (seq !== geoSeq) return;
+      const motivo = err && err.code === 1
+        ? "A permissão de localização foi negada."
+        : err && err.code === 3
+          ? "A localização demorou demais para responder."
+          : "Não foi possível obter sua localização automaticamente.";
+      if (inicial || !estado.loc) {
+        mostrarTelaLocal("Selecione seu município", `${motivo} Busque e selecione o município desejado abaixo:`, true);
+      } else {
+        alert(motivo);
+      }
+    },
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+  );
+}
+
+function iniciarBusca() {
+  vincularBusca($("#busca"), $("#sugestoes"));
+  vincularBusca($("#busca-inicial"), $("#sugestoes-inicial"));
+  $("#gps").addEventListener("click", () => tentarGeolocalizacao({ inicial: !estado.loc }));
+  $("#btn-tentar-gps").addEventListener("click", () => tentarGeolocalizacao({ inicial: true }));
 }
 
 function trocarLocal(loc) {
+  geoSeq++;
   estado.loc = loc;
   salvarLocal(loc);
+  $("#tela-local").hidden = true;
+  $("#nav-abas").hidden = false;
   estado.carregado = {};
   estado.prev = estado.alertas = null;
   carregarTudo();
@@ -600,12 +674,14 @@ async function carregarRegiao() {
 /* ---------- início ---------- */
 $$(".abas button").forEach((b) => b.addEventListener("click", () => abrirAba(b.dataset.aba)));
 iniciarBusca();
-estado.loc = lerLocal();
-salvarLocal(estado.loc);
-carregarTudo();
-const abaInicial = abaDoHash();
-abrirAba($(`.abas button[data-aba="${abaInicial}"]`) ? abaInicial : "agora");
+const locUrl = lerLocalUrl();
+if (locUrl) {
+  trocarLocal(locUrl);
+} else {
+  tentarGeolocalizacao({ inicial: true });
+}
 window.addEventListener("hashchange", () => {
+  if (!estado.loc) return;
   let a = location.hash.slice(1);
   if (a === "satelite" || a === "radar") a = "mapa";
   if ($(`.abas button[data-aba="${a}"]`) && !$(`#aba-${a}`).classList.contains("ativa")) abrirAba(a);

@@ -13,7 +13,7 @@
   <div class="marca">
     <span class="logo">⛅</span>
     <div>
-      <h1 id="cidade-nome">Carregando…</h1>
+      <h1 id="cidade-nome">HubClima</h1>
       <p id="cidade-sub" class="sub">média de várias referências · raio de 150 km</p>
     </div>
   </div>
@@ -26,7 +26,7 @@
 
 <div id="faixa-alerta" class="faixa-alerta" hidden></div>
 
-<nav class="abas" role="tablist">
+<nav class="abas" id="nav-abas" role="tablist">
   <button role="tab" data-aba="agora" class="ativa">Agora</button>
   <button role="tab" data-aba="dias">Previsão 15 dias</button>
   <button role="tab" data-aba="mapa">Satélite e radar</button>
@@ -36,6 +36,19 @@
 </nav>
 
 <main>
+  <section id="tela-local" class="cartao tela-local" hidden>
+    <h2 id="tela-local-titulo">Obtendo sua localização…</h2>
+    <p id="tela-local-msg" class="nota">Permita o acesso à localização no navegador ou selecione um município manualmente.</p>
+    <div class="busca busca-local">
+      <input id="busca-inicial" type="search" placeholder="Digite o nome do município…" autocomplete="off" aria-label="Selecionar município">
+      <ul id="sugestoes-inicial" class="sugestoes" hidden></ul>
+    </div>
+    <div class="acoes-local">
+      <button type="button" id="btn-tentar-gps" class="btn-sec">📍 Usar minha localização</button>
+      <button type="button" id="btn-ultimo-local" class="btn-sec" hidden></button>
+    </div>
+  </section>
+
   <!-- AGORA -->
   <section id="aba-agora" class="aba ativa">
     <div class="grade-agora">
@@ -104,7 +117,7 @@
         1–2 h de atraso, e chuva do mosaico de radares (RainViewer, até ~10 min atrás). Quando o satélite ainda não tem
         imagem do horário, fica a última disponível (o horário dela aparece na etiqueta).
         <b>Previsão (+1 a +48 h):</b> nebulosidade e chuva hora a hora, média dos modelos ECMWF, GFS e ICON numa grade de
-        ~55 km (cerca de 1.400 × 900 km) ao redor da cidade. É estimativa de modelo: mostra onde e quando deve haver nuvens e chuva, sem o detalhe de
+        ~75 km (cerca de 1.400 × 900 km) ao redor da cidade. É estimativa de modelo: mostra onde e quando deve haver nuvens e chuva, sem o detalhe de
         uma tempestade isolada. Infravermelho mostra nuvens também à noite; a cor real fica escura à noite.
         Mais: <a href="http://satelite.cptec.inpe.br/" target="_blank" rel="noopener">CPTEC/INPE satélite</a> ·
         <a href="https://redemet.decea.mil.br/?i=produtos&p=radares-meteorologicos" target="_blank" rel="noopener">REDEMET radares</a> ·

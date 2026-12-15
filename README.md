@@ -3,7 +3,7 @@
 > Busca e centraliza informações de alguns sites sobre o clima do município selecionado.
 > Projeto inicialmente feito com Claude Desktop e refatorado com Antigravity App.
 
-Painel do tempo para uma cidade (padrão: Santa Cruz do Sul/RS) que **cruza várias
+Painel do tempo com detecção automática por geolocalização (ou seleção manual de qualquer município) que **cruza várias
 referências e mostra a média**, com satélite, radar, alertas oficiais e notícias de
 clima e desastres num raio de 150 km. FastAPI + frontend estático (HTML/CSS/JS puro,
 Leaflet e Chart.js via CDN). Nenhuma chave de API é necessária.

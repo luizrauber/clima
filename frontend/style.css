@@ -13,6 +13,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; }
 body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
 a { color: var(--accent); }
@@ -53,6 +54,14 @@ main { max-width: 1240px; margin: 0 auto; padding: 18px 16px 30px; }
 .cartao { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); margin-bottom: 16px; min-width: 0; }
 .carregando { color: var(--ink2); padding: 30px 0; text-align: center; }
 .erro { color: var(--bad); }
+.tela-local { max-width: 540px; margin: 28px auto; padding: 24px 22px; }
+.tela-local h2 { font-size: 1.2rem; margin-bottom: 6px; }
+.tela-local .nota { margin: 0 0 16px; }
+.busca-local { flex: 1 1 auto; min-width: 0; width: 100%; }
+.acoes-local { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.btn-sec { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 10px;
+  padding: 8px 14px; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.btn-sec:hover { border-color: var(--accent); color: var(--accent); }
 
 .grade-agora { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 16px; }
 .grade-agora .cartao { margin-bottom: 16px; }
