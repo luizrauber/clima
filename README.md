@@ -52,6 +52,17 @@ Fora do Brasil a previsão funciona normalmente; alertas e notícias regionais f
 
 Em memória (com limite LRU): previsão 15 min, grade de chuva/nuvens prevista 2 h (a grade, de 247 pontos, custa ~740 chamadas da cota gratuita do Open-Meteo, 10 mil/dia), alertas 10 min, notícias 20–30 min, satélite 10 min, radar 5 min.
 
+## Testes
+
+Suíte offline e automatizada em `tests/` (sem chamadas de rede):
+
+```bash
+./test.sh
+```
+
+- **Backend (`tests/test_*.py`, `unittest`)**: cache LRU/singleflight/TTL, carregamento local de municípios e raio de 150 km, fuso horário e agregação multimodelos, cálculo geométrico de polígonos do INMET, desambiguação de notícias, grade `19×13` de chuva e contratos dos endpoints FastAPI (`TestClient`).
+- **Frontend (`tests/frontend.test.mjs`, `node --test`)**: sintaxe JS, consistência de IDs DOM com `index.html`, geolocalização automática, fallback de seleção manual de município e utilitários.
+
 ## Publicar no Render
 
 O repositório já tem `render.yaml` (plano gratuito) e `.python-version`.
