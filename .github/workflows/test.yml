@@ -1,0 +1,34 @@
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Instalar dependências do backend
+        run: pip install -r backend/requirements.txt
+
+      - name: Verificar sintaxe Python
+        run: python -m py_compile backend/app/*.py tests/*.py
+
+      - name: Rodar testes do backend e API (unittest)
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Rodar testes do frontend (node --test)
+        run: node --test tests/frontend.test.mjs
