@@ -34,6 +34,7 @@ class TestAPI(unittest.TestCase):
             self.assertEqual(idx.headers.get("cache-control"), "no-cache")
             self.assertIn("HubClima", idx.text)
             self.assertIn('id="tela-local"', idx.text)
+            self.assertIn('id="btn-tema"', idx.text)
 
     def test_local_validacao_e_gzip(self):
         with TestClient(main.app) as c:

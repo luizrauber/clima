@@ -1,5 +1,6 @@
 /* HubClima — frontend */
 const STORAGE_KEY = "hubclima-loc";
+const TEMA_KEY = "hubclima-tema";
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -369,7 +370,7 @@ function mapaBase(id, escuro = true) {
   if (estado.mapas[id]) { estado.mapas[id].remove(); }
   const { lat, lon } = estado.loc;
   const m = L.map(id, { zoomControl: true, attributionControl: true }).setView([lat, lon], 7);
-  const tema = escuro || matchMedia("(prefers-color-scheme: dark)").matches ? "Dark" : "Light";
+  const tema = escuro || temaEscuroAtivo() ? "Dark" : "Light";
   const esri = (s) => `https://server.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/{z}/{y}/{x}`;
   L.tileLayer(esri(`Canvas/World_${tema}_Gray_Base`), { attribution: "Base © Esri", maxZoom: 12 }).addTo(m);
   m.createPane("rotulos"); m.getPane("rotulos").style.zIndex = 650; m.getPane("rotulos").style.pointerEvents = "none";
@@ -671,8 +672,47 @@ async function carregarRegiao() {
   }
 }
 
+/* ---------- tema claro / escuro ---------- */
+function temaEscuroAtivo() {
+  const t = document.documentElement.dataset.tema;
+  if (t === "dark") return true;
+  if (t === "light") return false;
+  return matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+function aplicarTema(tema, salvar = true) {
+  if (tema === "dark" || tema === "light") {
+    document.documentElement.dataset.tema = tema;
+    if (salvar) { try { localStorage.setItem(TEMA_KEY, tema); } catch {} }
+  }
+  const escuro = temaEscuroAtivo();
+  const btn = $("#btn-tema");
+  if (btn) {
+    btn.textContent = escuro ? "☀️" : "🌙";
+    const rotulo = escuro ? "Ativar modo claro" : "Ativar modo escuro";
+    btn.title = rotulo;
+    btn.setAttribute("aria-label", rotulo);
+    btn.setAttribute("aria-pressed", String(escuro));
+  }
+}
+
+function iniciarTema() {
+  let salvo = null;
+  try { salvo = localStorage.getItem(TEMA_KEY); } catch {}
+  aplicarTema(salvo === "dark" || salvo === "light" ? salvo : null, false);
+  const btn = $("#btn-tema");
+  if (btn) {
+    btn.addEventListener("click", () => {
+      aplicarTema(temaEscuroAtivo() ? "light" : "dark", true);
+      if (estado.prev) { graficoHoras(estado.prev.horas); renderDias(); }
+      if (estado.carregado.alertas && estado.alertas) renderAlertas();
+    });
+  }
+}
+
 /* ---------- início ---------- */
 $$(".abas button").forEach((b) => b.addEventListener("click", () => abrirAba(b.dataset.aba)));
+iniciarTema();
 iniciarBusca();
 const locUrl = lerLocalUrl();
 if (locUrl) {

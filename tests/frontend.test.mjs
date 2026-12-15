@@ -25,10 +25,13 @@ test("sintaxe e invariantes estáticos do frontend", () => {
   assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/);
 });
 
-function executarApp({ search = "", hash = "", savedStorage = null, geoHandler = null, fetchHandler = null } = {}) {
+function executarApp({ search = "", hash = "", savedStorage = null, savedTema = null, prefersDark = false, geoHandler = null, fetchHandler = null } = {}) {
   const store = new Map();
   if (savedStorage) {
     store.set("hubclima-loc", typeof savedStorage === "string" ? savedStorage : JSON.stringify(savedStorage));
+  }
+  if (savedTema) {
+    store.set("hubclima-tema", savedTema);
   }
 
   const els = new Map();
@@ -39,6 +42,7 @@ function executarApp({ search = "", hash = "", savedStorage = null, geoHandler =
     value: "",
     textContent: "",
     innerHTML: "",
+    attrs: {},
     dataset: { ...extra.dataset },
     style: { setProperty() {} },
     listeners: {},
@@ -59,6 +63,7 @@ function executarApp({ search = "", hash = "", savedStorage = null, geoHandler =
       _add(c) { this._set.add(c); },
       _del(c) { this._set.delete(c); },
     },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
     addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
     focus() { this.focused = true; },
     scrollIntoView() {},
@@ -87,7 +92,7 @@ function executarApp({ search = "", hash = "", savedStorage = null, geoHandler =
   );
 
   const doc = {
-    documentElement: {},
+    documentElement: { dataset: {} },
     querySelector(sel) {
       if (sel.startsWith(".abas button[data-aba=")) {
         const nome = sel.match(/data-aba="([^"]+)"/)?.[1];
@@ -141,7 +146,7 @@ function executarApp({ search = "", hash = "", savedStorage = null, geoHandler =
       });
     },
     Chart: class { destroy() {} },
-    matchMedia: () => ({ matches: false }),
+    matchMedia: (q) => ({ matches: prefersDark && q.includes("dark") }),
     getComputedStyle: () => ({ getPropertyValue: () => "#333" }),
     URLSearchParams,
     setTimeout: () => 1,
@@ -154,7 +159,7 @@ function executarApp({ search = "", hash = "", savedStorage = null, geoHandler =
   vm.createContext(ctx);
   vm.runInContext(appJs, ctx);
   const exports = vm.runInContext("({ locValido, esc, url, estado })", ctx);
-  return { els, store, calls, exports };
+  return { els, store, calls, exports, doc };
 }
 
 const fakePrev = {
@@ -237,4 +242,43 @@ test("utilitários locValido, esc e url", () => {
   assert.equal(exports.esc('<script>"x"</script>'), "&lt;script&gt;&quot;x&quot;&lt;/script&gt;");
   assert.equal(exports.url("javascript:alert(1)"), "#");
   assert.equal(exports.url("https://hubclima.onrender.com"), "https://hubclima.onrender.com");
+});
+
+test("alternância entre modo claro e escuro e persistência", () => {
+  const { els, store, doc } = executarApp({
+    savedTema: null,
+    prefersDark: false,
+    geoHandler: (_ok, err) => err({ code: 2 }),
+  });
+  const btn = els.get("#btn-tema");
+  assert.equal(btn.textContent, "🌙");
+  assert.equal(btn.attrs["aria-pressed"], "false");
+
+  btn.listeners.click.forEach((fn) => fn());
+  assert.equal(doc.documentElement.dataset.tema, "dark");
+  assert.equal(store.get("hubclima-tema"), "dark");
+  assert.equal(btn.textContent, "☀️");
+  assert.equal(btn.attrs["aria-pressed"], "true");
+
+  btn.listeners.click.forEach((fn) => fn());
+  assert.equal(doc.documentElement.dataset.tema, "light");
+  assert.equal(store.get("hubclima-tema"), "light");
+  assert.equal(btn.textContent, "🌙");
+  assert.equal(btn.attrs["aria-pressed"], "false");
+
+  const darkSalvo = executarApp({
+    savedTema: "dark",
+    prefersDark: false,
+    geoHandler: (_ok, err) => err({ code: 2 }),
+  });
+  assert.equal(darkSalvo.doc.documentElement.dataset.tema, "dark");
+  assert.equal(darkSalvo.els.get("#btn-tema").textContent, "☀️");
+
+  const lightNoSistemaEscuro = executarApp({
+    savedTema: "light",
+    prefersDark: true,
+    geoHandler: (_ok, err) => err({ code: 2 }),
+  });
+  assert.equal(lightNoSistemaEscuro.doc.documentElement.dataset.tema, "light");
+  assert.equal(lightNoSistemaEscuro.els.get("#btn-tema").textContent, "🌙");
 });

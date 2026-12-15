@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HubClima</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⛅</text></svg>">
+<script>try{const t=localStorage.getItem("hubclima-tema");if(t==="dark"||t==="light")document.documentElement.dataset.tema=t;}catch{}</script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -20,6 +21,7 @@
   <div class="busca">
     <input id="busca" type="search" placeholder="Buscar cidade…" autocomplete="off" aria-label="Buscar cidade">
     <button id="gps" title="Usar minha localização" aria-label="Usar minha localização">📍</button>
+    <button id="btn-tema" type="button" title="Ativar modo escuro" aria-label="Ativar modo escuro" aria-pressed="false">🌙</button>
     <ul id="sugestoes" class="sugestoes" hidden></ul>
   </div>
 </header>
