@@ -15,7 +15,7 @@ probabilidade de chuva (%), vento máximo (km/h) e código de tempo WMO.
 import asyncio
 import re
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, UTC
 
 from .common import UA_NAVEGADOR, cached, desvio, get_json, media, norm
 
@@ -157,7 +157,8 @@ async def f_openmeteo(lat, lon):
     dl, hr = d["daily"], d["hourly"]
     fontes, horas = [], {}
     for mid, (nome, org) in MODELOS.items():
-        g = lambda v, i: (dl.get(f"{v}_{mid}") or [None] * len(dl["time"]))[i]
+        def g(v, i, model_id=mid):
+            return (dl.get(f"{v}_{model_id}") or [None] * len(dl["time"]))[i]
         dias = {}
         for i, t in enumerate(dl["time"]):
             tx, tn = g("temperature_2m_max", i), g("temperature_2m_min", i)
@@ -292,7 +293,7 @@ async def f_inmet(ibge):
         dias[k] = dia(max(tx) if tx else None, min(tn) if tn else None, None, None, None,
                       max(cods, key=severidade) if cods else None, resumo)
     return {"id": "inmet", "nome": "INMET", "org": "Instituto Nacional de Meteorologia (Brasil)",
-            "tipo": "Serviço meteorológico nacional", "url": f"https://portal.inmet.gov.br/", "dias": dias}
+            "tipo": "Serviço meteorológico nacional", "url": "https://portal.inmet.gov.br/", "dias": dias}
 
 
 # ---------- agregação ----------
@@ -386,9 +387,12 @@ async def previsao(lat: float, lon: float, ibge: str | None):
     if om_atual:
         atuais["open-meteo"] = om_atual
     if met:
-        fontes.append(met[0]); atuais["metno"] = met[1]; series["metno"] = met[2]
+        fontes.append(met[0])
+        atuais["metno"] = met[1]
+        series["metno"] = met[2]
     if w:
-        fontes.append(w[0]); atuais["wttr"] = w[1]
+        fontes.append(w[0])
+        atuais["wttr"] = w[1]
     if t7:
         fontes.append(t7)
     if inm and inm["dias"]:
@@ -411,5 +415,5 @@ async def previsao(lat: float, lon: float, ibge: str | None):
         "fontes": [{k: v for k, v in f.items() if k != "dias"} for f in fontes],
         "erros": erros,
         "timezone": om[3] if om else None,
-        "gerado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "gerado": datetime.now(UTC).isoformat(timespec="seconds"),
     }

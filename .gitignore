@@ -1,4 +1,7 @@
 backend/.venv/
+.venv-dev/
+.ruff_cache/
+node_modules/
 __pycache__/
 *.pyc
 .env

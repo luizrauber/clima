@@ -10,7 +10,7 @@ import ast
 import asyncio
 import json
 import math
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 from .common import UA_NAVEGADOR, cached, get_json, norm
 from . import geo
@@ -47,7 +47,7 @@ def dist_poligono(lat, lon, geom) -> float:
         for anel in poly:
             pts = [_km(lat, lon, la, lo) for lo, la, *_ in anel]
             dentro = False
-            for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1]):
+            for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1], strict=True):
                 if (ay > 0) != (by > 0) and 0 < (bx - ax) * (0 - ay) / (by - ay) + ax:
                     dentro = not dentro
                 melhor = min(melhor, _dist_seg(0, 0, ax, ay, bx, by))
@@ -114,7 +114,7 @@ async def defesa_civil(lat, lon):
 
     respostas = await asyncio.gather(*(t[2] for t in tarefas), return_exceptions=True)
     itens, status = [], []
-    for (tipo, nome, _), r in zip(tarefas, respostas):
+    for (tipo, nome, _), r in zip(tarefas, respostas, strict=True):
         if isinstance(r, Exception):
             status.append({"fonte": nome, "ok": False, "erro": type(r).__name__})
             continue
@@ -130,7 +130,7 @@ async def defesa_civil(lat, lon):
                 if cs and tags(norm(it["titulo"])):
                     itens.append({**it, "cidades": cs[:6], "no_raio": True, "oficial": False,
                                   "tags": tags(norm(it["titulo"]))})
-    limite = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    limite = (datetime.now(UTC) - timedelta(days=30)).isoformat()
     vistos, out = set(), []
     for i in sorted(itens, key=lambda x: x["data"] or "", reverse=True):
         k = norm(i["titulo"])[:80]
@@ -165,5 +165,5 @@ async def alertas(lat: float, lon: float):
     return {
         "cidade": info, "raio_km": geo.RAIO_KM, "inmet": avisos, "defesa_civil": dc, "fontes": status,
         "site_defesa_civil": SITES_DC.get(info["uf"]),
-        "gerado": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "gerado": datetime.now(UTC).isoformat(timespec="seconds"),
     }

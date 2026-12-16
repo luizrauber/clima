@@ -1,0 +1,12 @@
+{
+  "name": "hubclima",
+  "private": true,
+  "scripts": {
+    "lint:js": "eslint frontend/app.js tests/frontend.test.mjs",
+    "format:check": "prettier --check \"frontend/*.{html,css,js}\" \"tests/frontend.test.mjs\" \"*.{md,yml,yaml,json}\" \".github/workflows/*.yml\"",
+    "format:write": "prettier --write \"frontend/*.{html,css,js}\" \"tests/frontend.test.mjs\" \"*.{md,yml,yaml,json}\" \".github/workflows/*.yml\""
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3"
+  }
+}

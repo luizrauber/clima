@@ -8,7 +8,7 @@ import asyncio
 import re
 import xml.etree.ElementTree as ET
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from email.utils import parsedate_to_datetime
 from html import unescape
 from urllib.parse import quote_plus
@@ -82,7 +82,7 @@ def _data(s):
         except Exception:
             return None
     if d.tzinfo is None:
-        d = d.replace(tzinfo=timezone.utc)
+        d = d.replace(tzinfo=UTC)
     return d
 
 
@@ -91,7 +91,8 @@ def parse_rss(xml: str, fonte: str):
     root = ET.fromstring(xml)
     out = []
     for it in root.iter("item"):
-        g = lambda tag: (it.findtext(tag) or "").strip()
+        def g(tag, item=it):
+            return (item.findtext(tag) or "").strip()
         dc = it.findtext("{http://purl.org/dc/elements/1.1/}date")
         src = it.find("source")
         titulo = _limpo(g("title"))
@@ -180,7 +181,7 @@ def _dedup(itens):
 async def _coletar(tarefas):
     res = await asyncio.gather(*[t for _, t in tarefas], return_exceptions=True)
     itens, status = [], []
-    for (nome, _), r in zip(tarefas, res):
+    for (nome, _), r in zip(tarefas, res, strict=True):
         if isinstance(r, Exception):
             status.append({"fonte": nome, "ok": False, "erro": type(r).__name__})
         else:
@@ -205,7 +206,7 @@ async def regionais(lat: float, lon: float):
             tarefas.append((f["nome"], feed(f["url"], f["nome"])))
     itens, status = await _coletar(tarefas)
 
-    limite = (datetime.now(timezone.utc) - timedelta(days=45)).isoformat()
+    limite = (datetime.now(UTC) - timedelta(days=45)).isoformat()
     out = []
     for i in itens:
         if i["data"] and i["data"] < limite:
@@ -251,7 +252,7 @@ async def imprensa(lat: float, lon: float):
         ("Google Notícias: meteorologia", google_news(f'meteorologia (frente fria OR temporal OR chuva) "{est}"', 7)),
     ]
     itens, status = await _coletar(tarefas)
-    limite = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
+    limite = (datetime.now(UTC) - timedelta(days=14)).isoformat()
     meteo = {f["nome"] for f in FEEDS if f.get("meteo")}
     out = []
     for i in itens:

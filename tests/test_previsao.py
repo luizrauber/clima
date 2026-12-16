@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from unittest.mock import AsyncMock, patch
 
 from backend.app import previsao
@@ -27,7 +27,7 @@ class TestPrevisaoUnit(unittest.TestCase):
             @classmethod
             def now(cls, tz=None):
                 # 2026-12-16 01:00 UTC = 2026-12-15 22:00 BRT (-03:00)
-                base = datetime(2026, 12, 16, 1, 0, 0, tzinfo=timezone.utc)
+                base = datetime(2026, 12, 16, 1, 0, 0, tzinfo=UTC)
                 return base.astimezone(tz) if tz else base.replace(tzinfo=None)
 
         fontes = [{

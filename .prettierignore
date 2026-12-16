@@ -1,0 +1,5 @@
+.venv-dev/
+backend/.venv/
+backend/data/
+node_modules/
+package-lock.json

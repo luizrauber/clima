@@ -1,0 +1,7 @@
+target-version = "py312"
+line-length = 120
+exclude = [".venv-dev", "backend/.venv", "backend/data", "node_modules"]
+
+[lint]
+select = ["E", "F", "W", "UP", "B"]
+ignore = ["E501"]
