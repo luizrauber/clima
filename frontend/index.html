@@ -59,8 +59,7 @@
       <button role="tab" data-aba="alertas">
         Alertas <span id="badge-alertas" class="badge" hidden></span>
       </button>
-      <button role="tab" data-aba="imprensa">Imprensa</button>
-      <button role="tab" data-aba="regiao">Notícias da região</button>
+      <button role="tab" data-aba="regiao">Notícias</button>
       <button role="tab" data-aba="indicacoes">Indicações</button>
     </nav>
 
@@ -225,21 +224,12 @@
         <p class="nota" id="fontes-alertas"></p>
       </section>
 
-      <!-- IMPRENSA -->
-      <section id="aba-imprensa" class="aba">
-        <article class="cartao">
-          <h2>Na imprensa <small>meteorologia e clima, últimos 14 dias</small></h2>
-          <div class="filtros" id="filtro-imprensa"></div>
-          <div id="lista-imprensa" class="lista-noticias"></div>
-        </article>
-        <p class="nota" id="fontes-imprensa"></p>
-      </section>
-
-      <!-- REGIÃO -->
+      <!-- NOTÍCIAS -->
       <section id="aba-regiao" class="aba">
         <article class="cartao">
-          <h2>Clima e desastres num raio de 150 km <small id="regiao-sub"></small></h2>
+          <h2>Notícias <small id="regiao-sub"></small></h2>
           <div class="filtros" id="filtro-tags"></div>
+          <div class="filtros" id="filtro-fontes"></div>
           <div class="filtro-dist">
             <label for="dist">Até <b id="dist-v">150</b> km</label>
             <input type="range" id="dist" min="10" max="150" step="10" value="150" />

@@ -74,11 +74,6 @@ async def api_noticias(lat: float = Lat, lon: float = Lon):
     return await noticias.regionais(_r(lat), _r(lon))
 
 
-@app.get("/api/imprensa")
-async def api_imprensa(lat: float = Lat, lon: float = Lon):
-    return await noticias.imprensa(_r(lat), _r(lon))
-
-
 GIBS_CAMADAS = ["GOES-East_ABI_GeoColor", "GOES-East_ABI_Band13_Clean_Infrared", "GOES-East_ABI_Air_Mass"]
 
 

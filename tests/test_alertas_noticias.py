@@ -187,15 +187,19 @@ class TestAlertasAsync(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(itens[0]["fonte"], "Defesa Civil RS")
         self.assertEqual(status, [{"fonte": "Defesa Civil RS", "ok": True}])
 
-    async def test_imprensa_inclui_busca_defesa_civil(self):
+    async def test_regionais_inclui_imprensa_e_defesa_civil(self):
         fake_cidades = [{"nome": "Santa Cruz do Sul", "dist": 0.0, "pop": 133000}]
         fake_info = {"nome": "Santa Cruz do Sul", "uf": "RS", "estado": "Rio Grande do Sul"}
         loc = noticias.Localizador(fake_cidades, "RS", "Rio Grande do Sul", fake_cidades)
         with patch.object(noticias, "contexto", AsyncMock(return_value=(fake_info, fake_cidades, loc))), \
              patch.object(noticias, "feed", AsyncMock(return_value=[])), \
              patch.object(noticias, "google_news", AsyncMock(return_value=[])) as mock_gn:
-            res = await noticias.imprensa(-29.7175, -52.4258)
+            res = await noticias.regionais(-29.7175, -52.4258)
 
         queries = [call.args[0] for call in mock_gn.await_args_list]
+        self.assertTrue(any('"previsão do tempo"' in q for q in queries), f"Busca previsão ausente em {queries}")
+        self.assertTrue(any("site:climatempo.com.br" in q for q in queries), f"Busca Climatempo ausente em {queries}")
+        self.assertTrue(any("meteorologia" in q for q in queries), f"Busca meteorologia ausente em {queries}")
         self.assertTrue(any('"Defesa Civil"' in q for q in queries), f"Busca Defesa Civil ausente em {queries}")
         self.assertTrue(any(f["fonte"] == "Google Notícias (Defesa Civil)" for f in res["fontes"]))
+        self.assertIn("portais", res)

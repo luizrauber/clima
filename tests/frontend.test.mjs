@@ -96,6 +96,9 @@ function executarApp({
     addEventListener(ev, fn) {
       (this.listeners[ev] ||= []).push(fn);
     },
+    querySelectorAll() {
+      return [];
+    },
     focus() {
       this.focused = true;
     },
@@ -510,13 +513,15 @@ test("aba Indicações carrega e exibe os portais de meteorologia", async () => 
         return { nome: "Porto Alegre", uf: "RS", brasil: true, n_cidades: 80, raio_km: 150 };
       if (u.startsWith("/api/previsao")) return fakePrev;
       if (u.startsWith("/api/alertas")) return { inmet: [], defesa_civil: [], fontes: [] };
-      if (u.startsWith("/api/imprensa")) {
+      if (u.startsWith("/api/noticias")) {
         return {
           portais: [
             { nome: "INMET", url: "https://portal.inmet.gov.br/", desc: "Instituto Nacional" },
           ],
           itens: [],
+          tags: [],
           fontes: [],
+          n_cidades: 80,
         };
       }
       return {};
@@ -527,4 +532,50 @@ test("aba Indicações carrega e exibe os portais de meteorologia", async () => 
   assert.equal(els.get("#aba-indicacoes").classList.contains("ativa"), true);
   assert.match(els.get("#portais").innerHTML, /INMET/);
   assert.match(els.get("#portais").innerHTML, /portal\.inmet\.gov\.br/);
+});
+
+test("aba Notícias exibe filtros por tag e por fonte sem aba Imprensa", async () => {
+  assert.equal(html.includes('data-aba="imprensa"'), false);
+  assert.equal(html.includes('id="aba-imprensa"'), false);
+  const { els } = executarApp({
+    search: "?lat=-30.0346&lon=-51.2177&nome=Porto+Alegre",
+    hash: "#regiao",
+    geoHandler: () => assert.fail("não deveria chamar geolocation"),
+    fetchHandler: (u) => {
+      if (u.startsWith("/api/local"))
+        return { nome: "Porto Alegre", uf: "RS", brasil: true, n_cidades: 80, raio_km: 150 };
+      if (u.startsWith("/api/previsao")) return fakePrev;
+      if (u.startsWith("/api/alertas")) return { inmet: [], defesa_civil: [], fontes: [] };
+      if (u.startsWith("/api/noticias")) {
+        return {
+          n_cidades: 80,
+          portais: [],
+          tags: [
+            ["Chuva", 1],
+            ["Previsão", 1],
+          ],
+          fontes: [{ fonte: "g1 RS", ok: true }],
+          itens: [
+            {
+              titulo: "Previsão de chuva no RS",
+              link: "https://g1.globo.com/rs/teste",
+              fonte: "g1 RS",
+              data: new Date().toISOString(),
+              resumo: "",
+              tags: ["Chuva", "Previsão"],
+              cidades: [],
+              dist: null,
+            },
+          ],
+        };
+      }
+      return {};
+    },
+  });
+  await flush();
+
+  assert.equal(els.get("#aba-regiao").classList.contains("ativa"), true);
+  assert.match(els.get("#filtro-fontes").innerHTML, /g1 RS/);
+  assert.match(els.get("#filtro-tags").innerHTML, /Previsão/);
+  assert.match(els.get("#lista-regiao").innerHTML, /Previsão de chuva no RS/);
 });

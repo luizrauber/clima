@@ -109,11 +109,14 @@ const cor = (v) => getComputedStyle(document.documentElement).getPropertyValue(v
 /* ---------- abas ---------- */
 function abaDoHash() {
   const a = (location.hash || "#agora").slice(1);
-  return a === "satelite" || a === "radar" ? "mapa" : a;
+  if (a === "satelite" || a === "radar") return "mapa";
+  if (a === "imprensa") return "regiao";
+  return a;
 }
 
 function abrirAba(nome) {
   if (nome === "satelite" || nome === "radar") nome = "mapa";
+  if (nome === "imprensa") nome = "regiao";
   $$(".abas button").forEach((b) => b.classList.toggle("ativa", b.dataset.aba === nome));
   $(`.abas button[data-aba="${nome}"]`)?.scrollIntoView({
     block: "nearest",
@@ -136,7 +139,6 @@ function carregarAba(nome) {
     ({
       mapa: iniciarMapa,
       alertas: renderAlertas,
-      imprensa: carregarImprensa,
       regiao: carregarRegiao,
       indicacoes: carregarIndicacoes,
     })[nome] || (() => {})
@@ -284,7 +286,7 @@ function trocarLocal(loc) {
   $("#tela-local").hidden = true;
   $("#nav-abas").hidden = false;
   estado.carregado = {};
-  estado.prev = estado.alertas = estado.imprensa = null;
+  estado.prev = estado.alertas = estado.noticias = null;
   carregarTudo();
   const aba = abaDoHash();
   abrirAba($(`.abas button[data-aba="${aba}"]`) ? aba : "agora");
@@ -1081,21 +1083,21 @@ function filtrosTags(el, contagem, aoMudar) {
   );
 }
 
-function obterImprensa() {
+function obterNoticias() {
   const loc = estado.loc;
-  if (!estado.imprensa) {
-    estado.imprensa = api("imprensa").catch((e) => {
-      if (estado.loc === loc) estado.imprensa = null;
+  if (!estado.noticias) {
+    estado.noticias = api("noticias").catch((e) => {
+      if (estado.loc === loc) estado.noticias = null;
       throw e;
     });
   }
-  return estado.imprensa;
+  return estado.noticias;
 }
 
 async function carregarIndicacoes() {
   $("#portais").innerHTML = `<div class="carregando">Carregando indicações…</div>`;
   try {
-    const d = await obterImprensa();
+    const d = await obterNoticias();
     $("#portais").innerHTML = d.portais
       .map(
         (p) =>
@@ -1108,54 +1110,33 @@ async function carregarIndicacoes() {
   }
 }
 
-async function carregarImprensa() {
-  $("#lista-imprensa").innerHTML = `<div class="carregando">Lendo os veículos…</div>`;
-  try {
-    const d = await obterImprensa();
-    const fontes = Object.entries(
-      d.itens.reduce((acc, i) => ((acc[i.fonte] = (acc[i.fonte] || 0) + 1), acc), {})
-    )
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 12);
-    const lista = (f) => {
-      const itens = d.itens.filter((i) => !f || i.fonte === f);
-      $("#lista-imprensa").innerHTML = itens.length
-        ? itens.map((i) => itemNoticia(i)).join("")
-        : `<div class="vazio">Nada encontrado.</div>`;
-    };
-    filtrosTags($("#filtro-imprensa"), fontes, lista);
-    lista(null);
-    $("#fontes-imprensa").textContent =
-      "Consultados: " + d.fontes.map((f) => `${f.fonte} ${f.ok ? "✓" : "✗"}`).join(" · ");
-  } catch (e) {
-    estado.carregado.imprensa = false;
-    $("#lista-imprensa").innerHTML = `<div class="erro">Falha: ${esc(e.message)}</div>`;
-  }
-}
-
 async function carregarRegiao() {
   $("#lista-regiao").innerHTML =
-    `<div class="carregando">Buscando matérias nas cidades do raio…</div>`;
+    `<div class="carregando">Buscando matérias e cobertura na imprensa…</div>`;
   try {
-    const d = await api("noticias");
+    const d = await obterNoticias();
     $("#regiao-sub").textContent =
       `${d.itens.length} matérias · ${d.n_cidades} municípios monitorados · últimos 45 dias`;
     let tag = null,
+      fonte = null,
       dist = 150,
       cidade = null;
     const lista = () => {
       const itens = d.itens.filter(
         (i) =>
-          (!tag || i.tags.includes(tag)) &&
-          i.dist <= dist &&
-          (!cidade || i.cidades.some((c) => c.nome === cidade))
+          (!tag || (i.tags || []).includes(tag)) &&
+          (!fonte || i.fonte === fonte) &&
+          (dist >= 150 || (i.dist != null && i.dist <= dist)) &&
+          (!cidade || (i.cidades || []).some((c) => c.nome === cidade))
       );
       $("#lista-regiao").innerHTML = itens.length
         ? itens.map((i) => itemNoticia(i)).join("")
         : `<div class="vazio">Nenhuma matéria com esses filtros.</div>`;
     };
     const cont = {};
-    d.itens.forEach((i) => i.cidades.forEach((c) => (cont[c.nome] = (cont[c.nome] || 0) + 1)));
+    d.itens.forEach((i) =>
+      (i.cidades || []).forEach((c) => (cont[c.nome] = (cont[c.nome] || 0) + 1))
+    );
     const top = Object.entries(cont)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 18);
@@ -1172,14 +1153,19 @@ async function carregarRegiao() {
           lista();
         })
     );
-    filtrosTags(
-      $("#filtro-tags"),
-      d.tags.filter(([t]) => t !== "Previsão"),
-      (t) => {
-        tag = t;
-        lista();
-      }
-    );
+    filtrosTags($("#filtro-tags"), d.tags, (t) => {
+      tag = t;
+      lista();
+    });
+    const fontes = Object.entries(
+      d.itens.reduce((acc, i) => ((acc[i.fonte] = (acc[i.fonte] || 0) + 1), acc), {})
+    )
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 12);
+    filtrosTags($("#filtro-fontes"), fontes, (f) => {
+      fonte = f;
+      lista();
+    });
     $("#dist").oninput = () => {
       dist = +$("#dist").value;
       $("#dist-v").textContent = dist;
@@ -1255,6 +1241,7 @@ window.addEventListener("hashchange", () => {
   if (!estado.loc) return;
   let a = location.hash.slice(1);
   if (a === "satelite" || a === "radar") a = "mapa";
+  if (a === "imprensa") a = "regiao";
   if ($(`.abas button[data-aba="${a}"]`) && !$(`#aba-${a}`).classList.contains("ativa"))
     abrirAba(a);
 });

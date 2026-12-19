@@ -1,8 +1,7 @@
-"""Notícias: matérias sobre clima e desastres num raio de 150 km e imprensa meteorológica.
+"""Notícias: matérias regionais (raio de 150 km) e cobertura estadual/meteorológica.
 
-Junta o Google Notícias (buscas por palavras-chave + nomes das cidades do raio)
-com feeds RSS de veículos regionais e de meteorologia. Cada matéria só entra na
-aba regional se citar uma cidade do raio E um termo de clima/desastre.
+Junta o Google Notícias (buscas por cidades do raio, estado, meteorologia e
+Defesa Civil) com feeds RSS de veículos regionais, nacionais e de meteorologia.
 """
 import asyncio
 import re
@@ -193,6 +192,7 @@ async def _coletar(tarefas):
 @cached(1200)
 async def regionais(lat: float, lon: float):
     info, cidades, loc = await contexto(lat, lon)
+    est = info["estado"] or info["nome"]
     maiores = sorted(cidades, key=lambda c: -c["pop"])[:30]
     tarefas = [(f"Google Notícias: {info['nome']}", google_news(f'"{info["nome"]}" {PALAVRAS_GN}'))]
     for i in range(0, len(maiores), 6):
@@ -201,28 +201,44 @@ async def regionais(lat: float, lon: float):
                         google_news(f"({bloco}) {PALAVRAS_GN}")))
     if info["estado"]:
         tarefas.append((f"Google Notícias: {info['estado']}", google_news(f'"{info["estado"]}" {PALAVRAS_GN}', 15)))
+    tarefas += [
+        (f"Google Notícias: previsão {est}", google_news(f'"previsão do tempo" "{est}"', 7)),
+        ("Google Notícias: Climatempo", google_news(f"site:climatempo.com.br {est}", 10)),
+        ("Google Notícias: meteorologia", google_news(f'meteorologia (frente fria OR temporal OR chuva) "{est}"', 7)),
+    ]
+    for i in range(0, min(12, len(maiores)), 6):
+        bloco = " OR ".join(f'"{c["nome"]}"' for c in maiores[i:i + 6])
+        q = f'"Defesa Civil" (alerta OR aviso OR emergência OR evacuação OR desabrigados) ({bloco})'
+        tarefas.append(("Google Notícias (Defesa Civil)", google_news(q, 14)))
     for f in FEEDS:
         if f["uf"] in (None, info["uf"]):
             tarefas.append((f["nome"], feed(f["url"], f["nome"])))
     itens, status = await _coletar(tarefas)
 
     limite = (datetime.now(UTC) - timedelta(days=45)).isoformat()
+    meteo = {f["nome"] for f in FEEDS if f.get("meteo")}
     out = []
     for i in itens:
         if i["data"] and i["data"] < limite:
             continue
         texto = f'{i["titulo"]} {i["resumo"]}'
-        tg = tags(norm(texto))
-        if not tg or tg == ["Previsão"]:
-            continue
         cs = loc.achar(texto)
-        if not cs:
-            continue
-        out.append({**i, "tags": tg, "cidades": cs[:6], "dist": cs[0]["dist"]})
-    out = _dedup(out)
+        if cs:
+            tg = tags(norm(texto))
+            if not tg and i["fonte"] not in meteo:
+                continue
+            out.append({**i, "tags": tg, "cidades": cs[:6], "dist": cs[0]["dist"]})
+        else:
+            # veículos generalistas: o termo de clima precisa estar no título, não só no resumo
+            tg = tags(norm(texto)) if i["fonte"] in meteo else tags(norm(i["titulo"]))
+            if not tg and i["fonte"] not in meteo:
+                continue
+            out.append({**i, "tags": tg, "cidades": [], "dist": None})
+    out = _dedup(out)[:200]
     contagem = Counter(t for i in out for t in i["tags"])
-    return {"cidade": info, "raio_km": geo.RAIO_KM, "n_cidades": len(cidades), "itens": out[:150],
-            "tags": contagem.most_common(), "fontes": status}
+    portais = [{"nome": n, "url": u.format(lat=round(lat, 3), lon=round(lon, 3)), "desc": d} for n, u, d in PORTAIS]
+    return {"cidade": info, "raio_km": geo.RAIO_KM, "n_cidades": len(cidades), "itens": out,
+            "tags": contagem.most_common(), "fontes": status, "portais": portais}
 
 
 PORTAIS = [
@@ -239,35 +255,3 @@ PORTAIS = [
     ("SGB/CPRM – SACE", "https://www.sgb.gov.br/sace/", "Alertas de cheias e níveis de rios"),
     ("Tempo.com", "https://www.tempo.com/", "Previsão e notícias"),
 ]
-
-
-@cached(1800)
-async def imprensa(lat: float, lon: float):
-    info, cidades, _loc = await contexto(lat, lon)
-    est = info["estado"] or info["nome"]
-    tarefas = [(f["nome"], feed(f["url"], f["nome"])) for f in FEEDS if f["uf"] in (None, info["uf"])]
-    tarefas += [
-        (f"Google Notícias: previsão {est}", google_news(f'"previsão do tempo" "{est}"', 7)),
-        ("Google Notícias: Climatempo", google_news(f"site:climatempo.com.br {est}", 10)),
-        ("Google Notícias: meteorologia", google_news(f'meteorologia (frente fria OR temporal OR chuva) "{est}"', 7)),
-    ]
-    maiores = sorted(cidades, key=lambda c: -c["pop"])[:12]
-    for i in range(0, len(maiores), 6):
-        bloco = " OR ".join(f'"{c["nome"]}"' for c in maiores[i:i + 6])
-        q = f'"Defesa Civil" (alerta OR aviso OR emergência OR evacuação OR desabrigados) ({bloco})'
-        tarefas.append(("Google Notícias (Defesa Civil)", google_news(q, 14)))
-    itens, status = await _coletar(tarefas)
-    limite = (datetime.now(UTC) - timedelta(days=14)).isoformat()
-    meteo = {f["nome"] for f in FEEDS if f.get("meteo")}
-    out = []
-    for i in itens:
-        if i["data"] and i["data"] < limite:
-            continue
-        # veículos generalistas: o termo de clima precisa estar no título, não só no resumo
-        tg = tags(norm(f'{i["titulo"]} {i["resumo"]}')) if i["fonte"] in meteo else tags(norm(i["titulo"]))
-        if not tg and i["fonte"] not in meteo:
-            continue
-        out.append({**i, "tags": tg})
-    out = _dedup(out)
-    portais = [{"nome": n, "url": u.format(lat=round(lat, 3), lon=round(lon, 3)), "desc": d} for n, u, d in PORTAIS]
-    return {"cidade": info, "itens": out[:120], "fontes": status, "portais": portais}

@@ -4,7 +4,7 @@
   municípios (geocódigos IBGE). Um aviso entra se o polígono passar a até
   150 km da cidade; marca-se se a própria cidade está dentro.
 - Defesa Civil RS publica seus alertas oficiais por RSS. Cobertura na imprensa
-  (Google Notícias) fica apenas na aba Imprensa.
+  (Google Notícias) fica apenas na aba Notícias.
 """
 import ast
 import asyncio
