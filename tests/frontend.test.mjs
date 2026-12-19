@@ -119,12 +119,17 @@ function executarApp({
   els.get("#btn-ultimo-local").hidden = true;
   els.get("#faixa-alerta").hidden = true;
 
+  const satBtns = [...html.matchAll(/data-c="([^"]+)"/g)].map((m, i) =>
+    initEl("", { dataset: { c: m[1] }, classes: i === 0 ? ["ativa"] : [] })
+  );
   const tabBtns = [...html.matchAll(/data-aba="([^"]+)"/g)].map((m, i) =>
     initEl("", { dataset: { aba: m[1] }, classes: i === 0 ? ["ativa"] : [] })
   );
   const abaSecs = [...html.matchAll(/id="(aba-[^"]+)"/g)].map((m, i) =>
     initEl(m[1], { classes: i === 0 ? ["aba", "ativa"] : ["aba"] })
   );
+  els.get("#chk-nuvens").checked = true;
+  els.get("#chk-chuva").checked = true;
 
   const doc = {
     documentElement: { dataset: {} },
@@ -133,12 +138,16 @@ function executarApp({
         const nome = sel.match(/data-aba="([^"]+)"/)?.[1];
         return tabBtns.find((b) => b.dataset.aba === nome) || null;
       }
+      if (sel === "#sat-camadas .ativa") {
+        return satBtns.find((b) => b.classList.contains("ativa")) || null;
+      }
       if (!els.has(sel)) els.set(sel, initEl(sel));
       return els.get(sel);
     },
     querySelectorAll(sel) {
       if (sel === ".abas button") return tabBtns;
       if (sel === ".aba") return abaSecs;
+      if (sel === "#sat-camadas button") return satBtns;
       return [];
     },
     addEventListener() {},
@@ -186,6 +195,70 @@ function executarApp({
     Chart: class {
       destroy() {}
     },
+    L: {
+      map() {
+        const layers = [];
+        const panes = {};
+        return {
+          layers,
+          setView() {
+            return this;
+          },
+          createPane(n) {
+            panes[n] = { style: {} };
+            return panes[n];
+          },
+          getPane(n) {
+            return panes[n] || { style: {} };
+          },
+          addLayer(l) {
+            layers.push(l);
+            return this;
+          },
+          removeLayer(l) {
+            const idx = layers.indexOf(l);
+            if (idx >= 0) layers.splice(idx, 1);
+          },
+          eachLayer(fn) {
+            layers.forEach(fn);
+          },
+          invalidateSize() {},
+          remove() {},
+        };
+      },
+      tileLayer(u, opts = {}) {
+        const layer = {
+          _url: u,
+          options: { zIndex: 1, ...opts },
+          opacity: opts.opacity ?? 1,
+          addTo(m) {
+            this._map = m;
+            m.addLayer(this);
+            return this;
+          },
+          setOpacity(v) {
+            this.opacity = v;
+          },
+          bringToBack() {
+            const min = Math.min(...this._map.layers.map((l) => l.options?.zIndex ?? 1));
+            this.options.zIndex = min - 1;
+            return this;
+          },
+        };
+        return layer;
+      },
+      circle() {
+        return { addTo() {} };
+      },
+      circleMarker() {
+        return {
+          bindTooltip() {
+            return this;
+          },
+          addTo() {},
+        };
+      },
+    },
     matchMedia: (q) => ({ matches: prefersDark && q.includes("dark") }),
     getComputedStyle: () => ({ getPropertyValue: () => "#333" }),
     URLSearchParams,
@@ -199,7 +272,7 @@ function executarApp({
   vm.createContext(ctx);
   vm.runInContext(appJs, ctx);
   const exports = vm.runInContext("({ locValido, esc, url, estado })", ctx);
-  return { els, store, calls, exports, doc };
+  return { els, store, calls, exports, doc, satBtns };
 }
 
 const fakePrev = {
@@ -357,4 +430,71 @@ test("alternância entre modo claro e escuro e persistência", () => {
   });
   assert.equal(lightNoSistemaEscuro.doc.documentElement.dataset.tema, "light");
   assert.equal(lightNoSistemaEscuro.els.get("#btn-tema").textContent, "🌙");
+});
+
+test("trocar produto de satélite mantém camada acima do mapa base e abaixo do radar", async () => {
+  const ultimo = "2026-12-19T10:50:00Z";
+  const tRad = Math.floor(new Date("2026-12-19T11:50:00Z").getTime() / 1000);
+  const { exports, satBtns } = executarApp({
+    search: "?lat=-30.0346&lon=-51.2177&nome=Porto+Alegre",
+    hash: "#mapa",
+    geoHandler: () => assert.fail("não deveria chamar geolocation"),
+    fetchHandler: (u) => {
+      if (u.startsWith("/api/local"))
+        return { nome: "Porto Alegre", uf: "RS", brasil: true, n_cidades: 80, raio_km: 150 };
+      if (u.startsWith("/api/previsao")) return fakePrev;
+      if (u.startsWith("/api/alertas")) return { inmet: [], defesa_civil: [], fontes: [] };
+      if (u === "/api/satelite") {
+        return {
+          "GOES-East_ABI_GeoColor": { ultimo, nivel: 6 },
+          "GOES-East_ABI_Band13_Clean_Infrared": { ultimo, nivel: 6 },
+          "GOES-East_ABI_Air_Mass": { ultimo, nivel: 6 },
+        };
+      }
+      if (u === "/api/radar") {
+        return {
+          host: "https://tilecache.rainviewer.com",
+          radar: { past: [{ time: tRad, path: "/v2/radar/1" }] },
+        };
+      }
+      if (u.startsWith("/api/chuva-prevista")) return null;
+      return {};
+    },
+  });
+  await flush();
+
+  const mapa = exports.estado.mapas["mapa-anim-mapa"];
+  assert.ok(mapa, "mapa animado deveria ter sido inicializado");
+
+  const verificarOrdem = (produtoEsperado) => {
+    const base = mapa.layers.find((l) => l._url?.includes("_Gray_Base"));
+    const radar = mapa.layers.find((l) => l._url?.includes("rainviewer"));
+    const satVisivel = mapa.layers.filter(
+      (l) => l._url?.includes("gibs.earthdata.nasa.gov") && l.opacity === 1
+    );
+    assert.equal(satVisivel.length, 1);
+    assert.ok(satVisivel[0]._url.includes(produtoEsperado));
+    assert.ok(
+      satVisivel[0].options.zIndex > base.options.zIndex,
+      `satélite (${satVisivel[0].options.zIndex}) deveria ficar acima do mapa base (${base.options.zIndex})`
+    );
+    assert.ok(
+      satVisivel[0].options.zIndex < radar.options.zIndex,
+      `satélite (${satVisivel[0].options.zIndex}) deveria ficar abaixo do radar (${radar.options.zIndex})`
+    );
+  };
+
+  verificarOrdem("GOES-East_ABI_GeoColor");
+
+  // Troca para Infravermelho
+  satBtns[1].onclick();
+  verificarOrdem("GOES-East_ABI_Band13_Clean_Infrared");
+
+  // Troca para Massa de ar
+  satBtns[2].onclick();
+  verificarOrdem("GOES-East_ABI_Air_Mass");
+
+  // Volta para Cor real
+  satBtns[0].onclick();
+  verificarOrdem("GOES-East_ABI_GeoColor");
 });

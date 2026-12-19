@@ -901,6 +901,12 @@ footer {
   font-size: 0.78rem;
   color: var(--ink2);
 }
+footer p {
+  margin: 0;
+}
+footer p + p {
+  margin-top: 8px;
+}
 
 /* ---------- tablet ---------- */
 @media (max-width: 860px) {

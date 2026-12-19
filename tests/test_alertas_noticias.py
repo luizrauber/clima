@@ -162,3 +162,40 @@ class TestAlertasAsync(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(res["gerado"].endswith("+00:00"))
         inmet_st = next(f for f in res["fontes"] if "INMET" in f["fonte"])
         self.assertFalse(inmet_st["ok"])
+
+    async def test_defesa_civil_apenas_fonte_oficial(self):
+        fake_cidades = [{"nome": "Santa Cruz do Sul", "dist": 0.0, "pop": 133000}]
+        fake_info = {"nome": "Santa Cruz do Sul", "uf": "RS", "estado": "Rio Grande do Sul"}
+        loc = noticias.Localizador(fake_cidades, "RS", "Rio Grande do Sul", fake_cidades)
+        rss_item = [{
+            "titulo": "Alerta de temporal para Santa Cruz do Sul",
+            "link": "https://www.defesacivil.rs.gov.br/aviso-1",
+            "fonte": "Defesa Civil RS",
+            "data": "2026-12-19T10:00:00+00:00",
+            "resumo": "Chuva forte e ventos.",
+            "imagem": None,
+        }]
+        with patch.object(alertas, "contexto", AsyncMock(return_value=(fake_info, fake_cidades, loc))), \
+             patch.object(alertas, "feed", AsyncMock(return_value=rss_item)) as mock_feed, \
+             patch.object(noticias, "google_news", AsyncMock(return_value=[])) as mock_gn:
+            itens, status = await alertas.defesa_civil(-29.7175, -52.4258)
+
+        mock_feed.assert_awaited_once()
+        mock_gn.assert_not_awaited()
+        self.assertEqual(len(itens), 1)
+        self.assertTrue(itens[0]["oficial"])
+        self.assertEqual(itens[0]["fonte"], "Defesa Civil RS")
+        self.assertEqual(status, [{"fonte": "Defesa Civil RS", "ok": True}])
+
+    async def test_imprensa_inclui_busca_defesa_civil(self):
+        fake_cidades = [{"nome": "Santa Cruz do Sul", "dist": 0.0, "pop": 133000}]
+        fake_info = {"nome": "Santa Cruz do Sul", "uf": "RS", "estado": "Rio Grande do Sul"}
+        loc = noticias.Localizador(fake_cidades, "RS", "Rio Grande do Sul", fake_cidades)
+        with patch.object(noticias, "contexto", AsyncMock(return_value=(fake_info, fake_cidades, loc))), \
+             patch.object(noticias, "feed", AsyncMock(return_value=[])), \
+             patch.object(noticias, "google_news", AsyncMock(return_value=[])) as mock_gn:
+            res = await noticias.imprensa(-29.7175, -52.4258)
+
+        queries = [call.args[0] for call in mock_gn.await_args_list]
+        self.assertTrue(any('"Defesa Civil"' in q for q in queries), f"Busca Defesa Civil ausente em {queries}")
+        self.assertTrue(any(f["fonte"] == "Google Notícias (Defesa Civil)" for f in res["fontes"]))

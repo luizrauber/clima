@@ -3,8 +3,8 @@
 - INMET /avisos/ativos traz cada aviso com polígono GeoJSON e a lista de
   municípios (geocódigos IBGE). Um aviso entra se o polígono passar a até
   150 km da cidade; marca-se se a própria cidade está dentro.
-- Defesa Civil RS publica seus alertas por RSS; para outros estados (e como
-  reforço) busca-se "Defesa Civil" no Google Notícias com as cidades do raio.
+- Defesa Civil RS publica seus alertas oficiais por RSS. Cobertura na imprensa
+  (Google Notícias) fica apenas na aba Imprensa.
 """
 import ast
 import asyncio
@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, UTC
 
 from .common import UA_NAVEGADOR, cached, get_json, norm
 from . import geo
-from .noticias import contexto, feed, google_news, tags
+from .noticias import contexto, feed, tags
 
 FEEDS_DC = {
     "RS": ("Defesa Civil RS", "https://www.defesacivil.rs.gov.br/rss", "https://www.defesacivil.rs.gov.br/avisos-e-alertas"),
@@ -101,35 +101,20 @@ async def inmet(lat, lon, ibge, cidades):
 
 
 async def defesa_civil(lat, lon):
-    info, cidades, loc = await contexto(lat, lon)
-    tarefas = []
-    if info["uf"] in FEEDS_DC:
-        nome, url, _ = FEEDS_DC[info["uf"]]
-        tarefas.append(("rss", nome, feed(url, nome)))
-    maiores = sorted(cidades, key=lambda c: -c["pop"])[:12]
-    for i in range(0, len(maiores), 6):
-        bloco = " OR ".join(f'"{c["nome"]}"' for c in maiores[i:i + 6])
-        q = f'"Defesa Civil" (alerta OR aviso OR emergência OR evacuação OR desabrigados) ({bloco})'
-        tarefas.append(("gn", "Google Notícias (Defesa Civil)", google_news(q, 20)))
+    info, _cidades, loc = await contexto(lat, lon)
+    if info["uf"] not in FEEDS_DC:
+        return [], []
+    nome, url, _ = FEEDS_DC[info["uf"]]
+    try:
+        r = await feed(url, nome)
+    except Exception as e:
+        return [], [{"fonte": nome, "ok": False, "erro": type(e).__name__}]
 
-    respostas = await asyncio.gather(*(t[2] for t in tarefas), return_exceptions=True)
-    itens, status = [], []
-    for (tipo, nome, _), r in zip(tarefas, respostas, strict=True):
-        if isinstance(r, Exception):
-            status.append({"fonte": nome, "ok": False, "erro": type(r).__name__})
-            continue
-        status.append({"fonte": nome, "ok": True})
-        if tipo == "rss":
-            for i in r:
-                cs = loc.achar(f'{i["titulo"]} {i["resumo"]}')
-                itens.append({**i, "cidades": cs[:6], "no_raio": bool(cs), "oficial": True,
-                              "tags": tags(norm(i["titulo"] + " " + i["resumo"]))})
-        else:
-            for it in r:
-                cs = loc.achar(it["titulo"])
-                if cs and tags(norm(it["titulo"])):
-                    itens.append({**it, "cidades": cs[:6], "no_raio": True, "oficial": False,
-                                  "tags": tags(norm(it["titulo"]))})
+    itens = []
+    for i in r:
+        cs = loc.achar(f'{i["titulo"]} {i["resumo"]}')
+        itens.append({**i, "cidades": cs[:6], "no_raio": bool(cs), "oficial": True,
+                      "tags": tags(norm(i["titulo"] + " " + i["resumo"]))})
     limite = (datetime.now(UTC) - timedelta(days=30)).isoformat()
     vistos, out = set(), []
     for i in sorted(itens, key=lambda x: x["data"] or "", reverse=True):
@@ -138,7 +123,7 @@ async def defesa_civil(lat, lon):
             continue
         vistos.add(k)
         out.append(i)
-    return out, status
+    return out, [{"fonte": nome, "ok": True}]
 
 
 @cached(600)

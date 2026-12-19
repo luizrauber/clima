@@ -243,7 +243,7 @@ PORTAIS = [
 
 @cached(1800)
 async def imprensa(lat: float, lon: float):
-    info = await geo.descrever(lat, lon)
+    info, cidades, _loc = await contexto(lat, lon)
     est = info["estado"] or info["nome"]
     tarefas = [(f["nome"], feed(f["url"], f["nome"])) for f in FEEDS if f["uf"] in (None, info["uf"])]
     tarefas += [
@@ -251,6 +251,11 @@ async def imprensa(lat: float, lon: float):
         ("Google Notícias: Climatempo", google_news(f"site:climatempo.com.br {est}", 10)),
         ("Google Notícias: meteorologia", google_news(f'meteorologia (frente fria OR temporal OR chuva) "{est}"', 7)),
     ]
+    maiores = sorted(cidades, key=lambda c: -c["pop"])[:12]
+    for i in range(0, len(maiores), 6):
+        bloco = " OR ".join(f'"{c["nome"]}"' for c in maiores[i:i + 6])
+        q = f'"Defesa Civil" (alerta OR aviso OR emergência OR evacuação OR desabrigados) ({bloco})'
+        tarefas.append(("Google Notícias (Defesa Civil)", google_news(q, 14)))
     itens, status = await _coletar(tarefas)
     limite = (datetime.now(UTC) - timedelta(days=14)).isoformat()
     meteo = {f["nome"] for f in FEEDS if f.get("meteo")}

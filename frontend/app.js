@@ -648,6 +648,7 @@ function mapaBase(id, escuro = true) {
   L.tileLayer(esri(`Canvas/World_${tema}_Gray_Base`), {
     attribution: "Base © Esri",
     maxZoom: 12,
+    zIndex: 1,
   }).addTo(m);
   m.createPane("rotulos");
   m.getPane("rotulos").style.zIndex = 650;
@@ -831,6 +832,7 @@ async function iniciarMapa() {
       opacity: 0,
       maxNativeZoom: 7,
       maxZoom: 12,
+      zIndex: 20,
       attribution: "RainViewer",
     }).addTo(m),
   }));
@@ -847,16 +849,19 @@ async function iniciarMapa() {
         iso = new Date(t * 1000).toISOString().slice(0, 19) + "Z";
       const camada = L.tileLayer(
         `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${satTipo}/default/${iso}/GoogleMapsCompatible_Level${c.nivel}/{z}/{y}/{x}.png`,
-        { maxNativeZoom: c.nivel, maxZoom: 12, opacity: 0, attribution: "NASA GIBS · NOAA GOES" }
+        {
+          maxNativeZoom: c.nivel,
+          maxZoom: 12,
+          opacity: 0,
+          zIndex: 10,
+          attribution: "NASA GIBS · NOAA GOES",
+        }
       );
       camada.addTo(m);
-      camada.bringToBack(); // satélite fica por baixo do radar
       satCamadas.push({ t, camada });
     }
   };
   montarSat();
-  // o mapa-base também precisa ficar por baixo do satélite
-  m.eachLayer((l) => l._url && l._url.includes("_Gray_Base") && l.bringToBack());
 
   const tSat = satCamadas.map((s) => s.t),
     tRad = radar.map((r) => r.t);
