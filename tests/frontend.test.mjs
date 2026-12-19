@@ -128,6 +128,7 @@ function executarApp({
   const abaSecs = [...html.matchAll(/id="(aba-[^"]+)"/g)].map((m, i) =>
     initEl(m[1], { classes: i === 0 ? ["aba", "ativa"] : ["aba"] })
   );
+  abaSecs.forEach((s) => els.set("#" + s.id, s));
   els.get("#chk-nuvens").checked = true;
   els.get("#chk-chuva").checked = true;
 
@@ -497,4 +498,33 @@ test("trocar produto de satélite mantém camada acima do mapa base e abaixo do 
   // Volta para Cor real
   satBtns[0].onclick();
   verificarOrdem("GOES-East_ABI_GeoColor");
+});
+
+test("aba Indicações carrega e exibe os portais de meteorologia", async () => {
+  const { els } = executarApp({
+    search: "?lat=-30.0346&lon=-51.2177&nome=Porto+Alegre",
+    hash: "#indicacoes",
+    geoHandler: () => assert.fail("não deveria chamar geolocation"),
+    fetchHandler: (u) => {
+      if (u.startsWith("/api/local"))
+        return { nome: "Porto Alegre", uf: "RS", brasil: true, n_cidades: 80, raio_km: 150 };
+      if (u.startsWith("/api/previsao")) return fakePrev;
+      if (u.startsWith("/api/alertas")) return { inmet: [], defesa_civil: [], fontes: [] };
+      if (u.startsWith("/api/imprensa")) {
+        return {
+          portais: [
+            { nome: "INMET", url: "https://portal.inmet.gov.br/", desc: "Instituto Nacional" },
+          ],
+          itens: [],
+          fontes: [],
+        };
+      }
+      return {};
+    },
+  });
+  await flush();
+
+  assert.equal(els.get("#aba-indicacoes").classList.contains("ativa"), true);
+  assert.match(els.get("#portais").innerHTML, /INMET/);
+  assert.match(els.get("#portais").innerHTML, /portal\.inmet\.gov\.br/);
 });

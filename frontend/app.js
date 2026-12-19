@@ -138,6 +138,7 @@ function carregarAba(nome) {
       alertas: renderAlertas,
       imprensa: carregarImprensa,
       regiao: carregarRegiao,
+      indicacoes: carregarIndicacoes,
     })[nome] || (() => {})
   )();
 }
@@ -283,7 +284,7 @@ function trocarLocal(loc) {
   $("#tela-local").hidden = true;
   $("#nav-abas").hidden = false;
   estado.carregado = {};
-  estado.prev = estado.alertas = null;
+  estado.prev = estado.alertas = estado.imprensa = null;
   carregarTudo();
   const aba = abaDoHash();
   abrirAba($(`.abas button[data-aba="${aba}"]`) ? aba : "agora");
@@ -1080,16 +1081,37 @@ function filtrosTags(el, contagem, aoMudar) {
   );
 }
 
-async function carregarImprensa() {
-  $("#lista-imprensa").innerHTML = `<div class="carregando">Lendo os veículos…</div>`;
+function obterImprensa() {
+  const loc = estado.loc;
+  if (!estado.imprensa) {
+    estado.imprensa = api("imprensa").catch((e) => {
+      if (estado.loc === loc) estado.imprensa = null;
+      throw e;
+    });
+  }
+  return estado.imprensa;
+}
+
+async function carregarIndicacoes() {
+  $("#portais").innerHTML = `<div class="carregando">Carregando indicações…</div>`;
   try {
-    const d = await api("imprensa");
+    const d = await obterImprensa();
     $("#portais").innerHTML = d.portais
       .map(
         (p) =>
           `<a href="${url(p.url)}" target="_blank" rel="noopener"><b>${esc(p.nome)} ↗</b><span>${esc(p.desc)}</span></a>`
       )
       .join("");
+  } catch (e) {
+    estado.carregado.indicacoes = false;
+    $("#portais").innerHTML = `<div class="erro">Falha: ${esc(e.message)}</div>`;
+  }
+}
+
+async function carregarImprensa() {
+  $("#lista-imprensa").innerHTML = `<div class="carregando">Lendo os veículos…</div>`;
+  try {
+    const d = await obterImprensa();
     const fontes = Object.entries(
       d.itens.reduce((acc, i) => ((acc[i.fonte] = (acc[i.fonte] || 0) + 1), acc), {})
     )
