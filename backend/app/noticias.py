@@ -194,13 +194,13 @@ async def regionais(lat: float, lon: float):
     info, cidades, loc = await contexto(lat, lon)
     est = info["estado"] or info["nome"]
     maiores = sorted(cidades, key=lambda c: -c["pop"])[:30]
-    tarefas = [(f"Google Notícias: {info['nome']}", google_news(f'"{info["nome"]}" {PALAVRAS_GN}'))]
+    tarefas = [(f"Google Notícias: {info['nome']}", google_news(f'"{info["nome"]}" {PALAVRAS_GN}', 60))]
     for i in range(0, len(maiores), 6):
         bloco = " OR ".join(f'"{c["nome"]}"' for c in maiores[i:i + 6])
         tarefas.append((f"Google Notícias: {', '.join(c['nome'] for c in maiores[i:i + 3])}…",
-                        google_news(f"({bloco}) {PALAVRAS_GN}")))
+                        google_news(f"({bloco}) {PALAVRAS_GN}", 60)))
     if info["estado"]:
-        tarefas.append((f"Google Notícias: {info['estado']}", google_news(f'"{info["estado"]}" {PALAVRAS_GN}', 15)))
+        tarefas.append((f"Google Notícias: {info['estado']}", google_news(f'"{info["estado"]}" {PALAVRAS_GN}', 60)))
     tarefas += [
         (f"Google Notícias: previsão {est}", google_news(f'"previsão do tempo" "{est}"', 7)),
         ("Google Notícias: Climatempo", google_news(f"site:climatempo.com.br {est}", 10)),
@@ -215,7 +215,7 @@ async def regionais(lat: float, lon: float):
             tarefas.append((f["nome"], feed(f["url"], f["nome"])))
     itens, status = await _coletar(tarefas)
 
-    limite = (datetime.now(UTC) - timedelta(days=45)).isoformat()
+    limite = (datetime.now(UTC) - timedelta(days=60)).isoformat()
     meteo = {f["nome"] for f in FEEDS if f.get("meteo")}
     out = []
     for i in itens:

@@ -1116,19 +1116,23 @@ async function carregarRegiao() {
   try {
     const d = await obterNoticias();
     $("#regiao-sub").textContent =
-      `${d.itens.length} matérias · ${d.n_cidades} municípios monitorados · últimos 45 dias`;
+      `${d.itens.length} matérias · ${d.n_cidades} municípios monitorados · últimos 60 dias`;
     let tag = null,
       fonte = null,
       dist = 150,
+      diasMax = 60,
       cidade = null;
     const lista = () => {
-      const itens = d.itens.filter(
-        (i) =>
+      const limiteMs = Date.now() - diasMax * 864e5;
+      const itens = d.itens.filter((i) => {
+        if (i.data && new Date(i.data).getTime() < limiteMs) return false;
+        return (
           (!tag || (i.tags || []).includes(tag)) &&
           (!fonte || i.fonte === fonte) &&
           (dist >= 150 || (i.dist != null && i.dist <= dist)) &&
           (!cidade || (i.cidades || []).some((c) => c.nome === cidade))
-      );
+        );
+      });
       $("#lista-regiao").innerHTML = itens.length
         ? itens.map((i) => itemNoticia(i)).join("")
         : `<div class="vazio">Nenhuma matéria com esses filtros.</div>`;
@@ -1169,6 +1173,11 @@ async function carregarRegiao() {
     $("#dist").oninput = () => {
       dist = +$("#dist").value;
       $("#dist-v").textContent = dist;
+      lista();
+    };
+    $("#dias-filtro").oninput = () => {
+      diasMax = +$("#dias-filtro").value;
+      $("#dias-filtro-v").textContent = diasMax;
       lista();
     };
     lista();

@@ -566,6 +566,16 @@ test("aba Notícias exibe filtros por tag e por fonte sem aba Imprensa", async (
               cidades: [],
               dist: null,
             },
+            {
+              titulo: "Chuva antiga no RS",
+              link: "https://g1.globo.com/rs/antiga",
+              fonte: "g1 RS",
+              data: new Date(Date.now() - 40 * 864e5).toISOString(),
+              resumo: "",
+              tags: ["Chuva"],
+              cidades: [],
+              dist: null,
+            },
           ],
         };
       }
@@ -578,4 +588,13 @@ test("aba Notícias exibe filtros por tag e por fonte sem aba Imprensa", async (
   assert.match(els.get("#filtro-fontes").innerHTML, /g1 RS/);
   assert.match(els.get("#filtro-tags").innerHTML, /Previsão/);
   assert.match(els.get("#lista-regiao").innerHTML, /Previsão de chuva no RS/);
+  assert.match(els.get("#lista-regiao").innerHTML, /Chuva antiga no RS/);
+
+  // Reduz filtro de dias para 7: matéria de 40 dias atrás deve sair
+  const sliderDias = els.get("#dias-filtro");
+  sliderDias.value = "7";
+  sliderDias.oninput();
+  assert.equal(String(els.get("#dias-filtro-v").textContent), "7");
+  assert.match(els.get("#lista-regiao").innerHTML, /Previsão de chuva no RS/);
+  assert.doesNotMatch(els.get("#lista-regiao").innerHTML, /Chuva antiga no RS/);
 });

@@ -230,9 +230,15 @@
           <h2>Notícias <small id="regiao-sub"></small></h2>
           <div class="filtros" id="filtro-tags"></div>
           <div class="filtros" id="filtro-fontes"></div>
-          <div class="filtro-dist">
-            <label for="dist">Até <b id="dist-v">150</b> km</label>
-            <input type="range" id="dist" min="10" max="150" step="10" value="150" />
+          <div class="filtros-range">
+            <div class="filtro-dist">
+              <label for="dist">Até <b id="dist-v">150</b> km</label>
+              <input type="range" id="dist" min="10" max="150" step="10" value="150" />
+            </div>
+            <div class="filtro-dist">
+              <label for="dias-filtro">Últimos <b id="dias-filtro-v">60</b> dias</label>
+              <input type="range" id="dias-filtro" min="1" max="60" step="1" value="60" />
+            </div>
           </div>
           <div id="cidades-citadas" class="chips"></div>
           <div id="lista-regiao" class="lista-noticias"></div>
