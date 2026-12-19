@@ -885,6 +885,17 @@ tr.media td {
   font-size: 0.8rem;
   color: var(--ink2);
 }
+.portais a b.com-icone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.icone-rede {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--accent);
+}
 
 .leaflet-container {
   font: inherit;

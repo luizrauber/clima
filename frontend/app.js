@@ -1094,7 +1094,56 @@ function obterNoticias() {
   return estado.noticias;
 }
 
+const ICONES_REDE = {
+  instagram: `<svg class="icone-rede" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>`,
+  youtube: `<svg class="icone-rede" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.2 3.6-6.2 3.6Z"/></svg>`,
+  facebook: `<svg class="icone-rede" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12a10 10 0 1 0-11.6 9.9v-7h-2.5V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.4h-1.2c-1.2 0-1.6.8-1.6 1.6V12h2.7l-.4 2.9h-2.3v7A10 10 0 0 0 22 12Z"/></svg>`,
+};
+
+const REDES_SOCIAIS = [
+  {
+    rede: "instagram",
+    nome: "clima.terra",
+    url: "https://www.instagram.com/clima.terra/",
+    desc: "Instagram",
+  },
+  {
+    rede: "instagram",
+    nome: "meteorologista_piter_scheuer",
+    url: "https://www.instagram.com/meteorologista_piter_scheuer/",
+    desc: "Instagram",
+  },
+  {
+    rede: "youtube",
+    nome: "metsulcom",
+    url: "https://www.youtube.com/@metsulcom",
+    desc: "YouTube",
+  },
+  {
+    rede: "youtube",
+    nome: "climaterratempo",
+    url: "https://www.youtube.com/@climaterratempo",
+    desc: "YouTube",
+  },
+  {
+    rede: "facebook",
+    nome: "planetaemfuriaoficial",
+    url: "https://www.facebook.com/planetaemfuriaoficial",
+    desc: "Facebook",
+  },
+  {
+    rede: "facebook",
+    nome: "tornadosnobrasil",
+    url: "https://www.facebook.com/tornadosnobrasil",
+    desc: "Facebook",
+  },
+];
+
 async function carregarIndicacoes() {
+  $("#redes-sociais").innerHTML = REDES_SOCIAIS.map(
+    (r) =>
+      `<a href="${url(r.url)}" target="_blank" rel="noopener"><b class="com-icone">${ICONES_REDE[r.rede] || ""}${esc(r.nome)} ↗</b><span>${esc(r.desc)}</span></a>`
+  ).join("");
   $("#portais").innerHTML = `<div class="carregando">Carregando indicações…</div>`;
   try {
     const d = await obterNoticias();

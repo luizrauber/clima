@@ -532,6 +532,18 @@ test("aba Indicações carrega e exibe os portais de meteorologia", async () => 
   assert.equal(els.get("#aba-indicacoes").classList.contains("ativa"), true);
   assert.match(els.get("#portais").innerHTML, /INMET/);
   assert.match(els.get("#portais").innerHTML, /portal\.inmet\.gov\.br/);
+  const redesHtml = els.get("#redes-sociais").innerHTML;
+  for (const nome of [
+    "clima.terra",
+    "meteorologista_piter_scheuer",
+    "metsulcom",
+    "climaterratempo",
+    "planetaemfuriaoficial",
+    "tornadosnobrasil",
+  ]) {
+    assert.ok(redesHtml.includes(nome), `Rede social ausente: ${nome}`);
+  }
+  assert.match(redesHtml, /icone-rede/);
 });
 
 test("aba Notícias exibe filtros por tag e por fonte sem aba Imprensa", async () => {
